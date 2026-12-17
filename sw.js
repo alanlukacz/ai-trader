@@ -1,7 +1,7 @@
 // Aplikacja zapisana w telefonie: otwiera się także bez sieci (ceny i tak wymagają internetu).
 // Najpierw sieć, żeby nowa wersja z GitHuba dochodziła od razu; bez sieci - kopia z telefonu.
-const VERSION = "aitp-202612150726";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const VERSION = "aitp-202612170658";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", ...["app-202612170658-01.txt","app-202612170658-02.txt","app-202612170658-03.txt","app-202612170658-04.txt","app-202612170658-05.txt","app-202612170658-06.txt","app-202612170658-07.txt","app-202612170658-08.txt","app-202612170658-09.txt","app-202612170658-10.txt","app-202612170658-11.txt"]];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys()
   .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
