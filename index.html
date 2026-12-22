@@ -17,7 +17,7 @@
 <body><div id="root"><div id="boot">Uruchamiam AI Trader…</div></div>
 <script>
 (async () => {
-  const parts = ["app-202612170658-01.txt","app-202612170658-02.txt","app-202612170658-03.txt","app-202612170658-04.txt","app-202612170658-05.txt","app-202612170658-06.txt","app-202612170658-07.txt","app-202612170658-08.txt","app-202612170658-09.txt","app-202612170658-10.txt","app-202612170658-11.txt"];
+  const parts = ["app-202612222110-01.txt","app-202612222110-02.txt","app-202612222110-03.txt","app-202612222110-04.txt","app-202612222110-05.txt","app-202612222110-06.txt","app-202612222110-07.txt","app-202612222110-08.txt","app-202612222110-09.txt","app-202612222110-10.txt","app-202612222110-11.txt","app-202612222110-12.txt"];
   try {
     const texts = await Promise.all(parts.map((p) => fetch(p).then((r) => { if (!r.ok) throw new Error(p + " HTTP " + r.status); return r.text(); })));
     const [css, js] = texts.join("").split("/*@@AITP-SPLIT@@*/");
