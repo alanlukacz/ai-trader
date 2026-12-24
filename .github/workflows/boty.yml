@@ -1,0 +1,56 @@
+# AI Trader - boty w chmurze (tylko PAPER, bez prawdziwych pieniędzy).
+# Plik musi leżeć w repozytorium jako .github/workflows/boty.yml
+# Co ~5 minut (GitHub potrafi spóźniać się 5-20 min) uruchamia boty-chmura.mjs na danych
+# z gałęzi bot-data (state.json - pamięć botów, control.json - polecenia z telefonu).
+# Awaryjnie: Actions → Boty w chmurze → ⋯ → Disable workflow zatrzymuje boty całkowicie.
+name: Boty w chmurze
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: boty
+  cancel-in-progress: false
+jobs:
+  boty:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Program botów
+        uses: actions/checkout@v4
+        with:
+          path: app
+      - name: Pamięć botów (gałąź bot-data)
+        id: data
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}" bot-data >/dev/null; then
+            git clone --depth 1 --branch bot-data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "Brak gałęzi bot-data: przenieś boty z aplikacji (Ustawienia → Boty w chmurze)."
+          fi
+      - name: Node
+        if: steps.data.outputs.ok == '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Przebieg botów
+        if: steps.data.outputs.ok == '1'
+        env:
+          AITP_AI_KEY: ${{ secrets.AITP_AI_KEY }}
+        run: node app/boty-chmura.mjs data
+      - name: Zapis pamięci botów
+        if: steps.data.outputs.ok == '1'
+        run: |
+          cd data
+          git config user.name "AI Trader bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet; then echo "Bez zmian"; exit 0; fi
+          git commit -q -m "Boty: $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git push -q && exit 0
+            git pull -q --rebase || { git rebase --abort; echo "Konflikt - stan zostanie zapisany w następnym przebiegu"; exit 0; }
+          done
