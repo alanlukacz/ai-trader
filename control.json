@@ -31,5 +31,14 @@
    "key": "triple_ema",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qf0nm-vaba9c",
+  "time": 1798368911.122,
+  "path": "/api/strategy",
+  "body": {
+   "key": "ichimoku",
+   "enabled": true
+  }
  }
 ]
