@@ -148,5 +148,22 @@
    "key": "heikin_ashi",
    "enabled": true
   }
+ },
+ {
+  "id": "my6gzk21-kir9lp",
+  "time": 1798413539.401,
+  "path": "/api/settings",
+  "body": {
+   "risk": {
+    "require_stop_loss": true,
+    "risk_per_trade_pct": 0.5,
+    "max_daily_loss_pct": 2,
+    "max_open_positions": 5,
+    "duplicate_window_sec": 60,
+    "max_exposure_pct": 150,
+    "max_price_age_sec": 30,
+    "max_spread_pct": 0.5
+   }
+  }
  }
 ]
