@@ -112,5 +112,11 @@
    "key": "heikin_ashi",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qfgjb-bk6tnc",
+  "time": 1798368931.703,
+  "path": "/api/course",
+  "body": {}
  }
 ]
