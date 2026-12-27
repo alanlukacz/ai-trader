@@ -58,5 +58,14 @@
    "key": "cci",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qf4x3-otr4da",
+  "time": 1798368916.647,
+  "path": "/api/strategy",
+  "body": {
+   "key": "rsi2",
+   "enabled": true
+  }
  }
 ]
