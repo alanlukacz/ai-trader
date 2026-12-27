@@ -103,5 +103,14 @@
    "key": "roc_momentum",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qfdup-6q59rn",
+  "time": 1798368928.225,
+  "path": "/api/strategy",
+  "body": {
+   "key": "heikin_ashi",
+   "enabled": true
+  }
  }
 ]
