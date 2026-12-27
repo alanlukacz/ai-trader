@@ -94,5 +94,14 @@
    "key": "keltner",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qfcfd-7e2rxs",
+  "time": 1798368926.377,
+  "path": "/api/strategy",
+  "body": {
+   "key": "roc_momentum",
+   "enabled": true
+  }
  }
 ]
