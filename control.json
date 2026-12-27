@@ -49,5 +49,14 @@
    "key": "stochastic",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qf3ie-snzi1f",
+  "time": 1798368914.822,
+  "path": "/api/strategy",
+  "body": {
+   "key": "cci",
+   "enabled": true
+  }
  }
 ]
