@@ -85,5 +85,14 @@
    "key": "bb_squeeze",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qfalx-il30ia",
+  "time": 1798368924.021,
+  "path": "/api/strategy",
+  "body": {
+   "key": "keltner",
+   "enabled": true
+  }
  }
 ]
