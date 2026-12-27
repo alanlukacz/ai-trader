@@ -40,5 +40,14 @@
    "key": "ichimoku",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qf25k-6yo3f0",
+  "time": 1798368913.064,
+  "path": "/api/strategy",
+  "body": {
+   "key": "stochastic",
+   "enabled": true
+  }
  }
 ]
