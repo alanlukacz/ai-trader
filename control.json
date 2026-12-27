@@ -130,5 +130,14 @@
   "time": 1798368961.091,
   "path": "/api/course",
   "body": {}
+ },
+ {
+  "id": "my5qhi8u-xow4v1",
+  "time": 1798369027.23,
+  "path": "/api/strategy",
+  "body": {
+   "key": "roc_momentum",
+   "enabled": true
+  }
  }
 ]
