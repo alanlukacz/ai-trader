@@ -22,5 +22,14 @@
    "key": "donchian",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qezb7-mpnjso",
+  "time": 1798368909.379,
+  "path": "/api/strategy",
+  "body": {
+   "key": "triple_ema",
+   "enabled": true
+  }
  }
 ]
