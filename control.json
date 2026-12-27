@@ -67,5 +67,14 @@
    "key": "rsi2",
    "enabled": true
   }
+ },
+ {
+  "id": "my5qf6f5-zotv2z",
+  "time": 1798368918.593,
+  "path": "/api/strategy",
+  "body": {
+   "key": "mfi",
+   "enabled": true
+  }
  }
 ]
