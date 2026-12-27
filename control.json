@@ -165,5 +165,13 @@
     "max_spread_pct": 0.5
    }
   }
+ },
+ {
+  "id": "my6gzqgq-ddfe18",
+  "time": 1798413547.706,
+  "path": "/api/positions/close",
+  "body": {
+   "id": 51
+  }
  }
 ]
