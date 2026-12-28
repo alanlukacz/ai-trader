@@ -1975,6 +1975,187 @@ var init_learning = __esm({
   }
 });
 
+// src/local/preset.ts
+var PRESET;
+var init_preset = __esm({
+  "src/local/preset.ts"() {
+    "use strict";
+    PRESET = {
+      "id": "strojenie-2026-12-29",
+      "made": "2026-12-28T23:31:36.626Z",
+      "bots": [
+        {
+          "key": "ema_cross",
+          "enabled": false
+        },
+        {
+          "key": "rsi_reversal",
+          "enabled": false
+        },
+        {
+          "key": "macd_trend",
+          "enabled": false
+        },
+        {
+          "key": "bollinger",
+          "enabled": false
+        },
+        {
+          "key": "trend",
+          "enabled": false
+        },
+        {
+          "key": "supertrend",
+          "enabled": false
+        },
+        {
+          "key": "donchian",
+          "enabled": false
+        },
+        {
+          "key": "triple_ema",
+          "enabled": false
+        },
+        {
+          "key": "ichimoku",
+          "enabled": true,
+          "interval": "H4",
+          "symbols": [
+            "binance:STRKUSDT",
+            "binance:UNIUSDT",
+            "binance:PAXGUSDT",
+            "binance:PUMPUSDT",
+            "binance:ZECUSDT",
+            "binance:BANKUSDT",
+            "binance:PNUTUSDT",
+            "binance:XRPUSDT",
+            "binance:ARBUSDT",
+            "binance:HBARUSDT"
+          ],
+          "params": {
+            "sl_atr": 2,
+            "tp_rr": 3,
+            "trailing_atr": 0,
+            "allow_short": false,
+            "exit_on_opposite": true,
+            "trend_filter": true,
+            "filter_ema": 200,
+            "adx_filter": 20,
+            "min_votes": 2,
+            "learning": true,
+            "breakeven_r": 2,
+            "profit_trail_atr": 0,
+            "profit_trail_after_r": 2.5,
+            "qualify": true,
+            "ai_veto": true,
+            "ai_veto_prob": 60,
+            "tenkan": 9,
+            "kijun": 26,
+            "senkou": 52
+          }
+        },
+        {
+          "key": "stochastic",
+          "enabled": false
+        },
+        {
+          "key": "cci",
+          "enabled": false
+        },
+        {
+          "key": "rsi2",
+          "enabled": false
+        },
+        {
+          "key": "mfi",
+          "enabled": false
+        },
+        {
+          "key": "bb_squeeze",
+          "enabled": false
+        },
+        {
+          "key": "keltner",
+          "enabled": true,
+          "interval": "D1",
+          "symbols": [
+            "binance:ZECUSDT",
+            "binance:PAXGUSDT",
+            "binance:TRXUSDT",
+            "binance:ARBUSDT",
+            "binance:ENAUSDT",
+            "binance:PEPEUSDT",
+            "binance:ALGOUSDT",
+            "binance:ETHUSDT",
+            "binance:VTHOUSDT",
+            "binance:SUIUSDT"
+          ],
+          "params": {
+            "sl_atr": 2,
+            "tp_rr": 2,
+            "trailing_atr": 0,
+            "allow_short": false,
+            "exit_on_opposite": true,
+            "trend_filter": false,
+            "filter_ema": 200,
+            "adx_filter": 0,
+            "min_votes": 1,
+            "learning": true,
+            "breakeven_r": 2,
+            "profit_trail_atr": 0,
+            "profit_trail_after_r": 2.5,
+            "qualify": true,
+            "ai_veto": true,
+            "ai_veto_prob": 60,
+            "period": 20,
+            "multiplier": 2
+          }
+        },
+        {
+          "key": "roc_momentum",
+          "enabled": false
+        },
+        {
+          "key": "heikin_ashi",
+          "enabled": true,
+          "interval": "H4",
+          "symbols": [
+            "binance:STRKUSDT",
+            "binance:ZECUSDT",
+            "binance:BELUSDT",
+            "binance:HOMEUSDT",
+            "binance:ZROUSDT",
+            "binance:CATIUSDT",
+            "binance:PAXGUSDT",
+            "binance:TRXUSDT",
+            "binance:UNIUSDT",
+            "binance:NEARUSDT"
+          ],
+          "params": {
+            "sl_atr": 3,
+            "tp_rr": 3,
+            "trailing_atr": 0,
+            "allow_short": false,
+            "exit_on_opposite": true,
+            "trend_filter": true,
+            "filter_ema": 200,
+            "adx_filter": 20,
+            "min_votes": 2,
+            "learning": true,
+            "breakeven_r": 2,
+            "profit_trail_atr": 0,
+            "profit_trail_after_r": 2.5,
+            "qualify": true,
+            "ai_veto": true,
+            "ai_veto_prob": 60,
+            "trend_ema": 50
+          }
+        }
+      ]
+    };
+  }
+});
+
 // src/local/engine.ts
 var engine_exports = {};
 __export(engine_exports, {
@@ -1992,6 +2173,7 @@ var init_engine = __esm({
     init_market();
     init_risk();
     init_report();
+    init_preset();
     init_strategies();
     ACTIVE_KEY = "aitp.active";
     DEFAULT_WATCHLIST = ["binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT", "binance:PAXGUSDT", "kraken:EURUSD", "kraken:GBPUSD"];
@@ -2002,6 +2184,7 @@ var init_engine = __esm({
         this.broker = broker;
         this.ai = ai;
         this.morePositions();
+        this.applyPreset();
       }
       db;
       market;
@@ -2014,6 +2197,33 @@ var init_engine = __esm({
       catching = false;
       hiddenAt = null;
       heartbeat = { prices: null, strategies: null };
+      /** Jednorazowo: ustawienia botów ze strojenia na historii rynku (interwał, rynki, parametry, które włączyć).
+       *  Zmienia tylko ustawienia strategii - transakcje, historia i doświadczenie botów zostają. */
+      applyPreset() {
+        if (this.db.get("preset_applied", "") === PRESET.id) return;
+        const on = [];
+        for (const b of PRESET.bots) {
+          if (!(b.key in STRATEGIES)) continue;
+          const saved = this.db.get("strategy:" + b.key, {});
+          let params = saved.params ?? {};
+          if (b.params) {
+            try {
+              params = validateParams(b.key, { ...defaultParams(b.key), ...b.params });
+            } catch {
+              continue;
+            }
+          }
+          this.db.set("strategy:" + b.key, {
+            enabled: b.enabled,
+            interval: b.interval ?? saved.interval ?? "H4",
+            symbols: b.symbols?.length ? b.symbols : saved.symbols ?? ["binance:BTCUSDT"],
+            params
+          });
+          if (b.enabled) on.push(`${STRATEGIES[b.key].name} ${b.interval}`);
+        }
+        this.db.event("INFO", "strategy", `Nowe ustawienia bot\xF3w ze strojenia (${PRESET.made.slice(0, 10)}). W\u0142\u0105czone: ${on.join(", ") || "brak"}`);
+        this.db.set("preset_applied", PRESET.id);
+      }
       /** Jednorazowo: więcej jednoczesnych pozycji (15 zamiast 10, ekspozycja 200%) przy mniejszym ryzyku na każdą (0,3%).
        *  Tylko podnosi limity pozycji i tylko obniża ryzyko; Twoje późniejsze zmiany w Ryzyku zostają. */
       morePositions() {
@@ -2817,7 +3027,8 @@ __export(course_exports, {
   Course: () => Course,
   EXTRA_KEYS: () => EXTRA_KEYS,
   MARKET_POOL: () => MARKET_POOL,
-  SAFER_RISK: () => SAFER_RISK
+  SAFER_RISK: () => SAFER_RISK,
+  STRATEGY_VARIANTS: () => STRATEGY_VARIANTS
 });
 var TRAIN_SHARE, SAFER_RISK, marketPass, EXTRA_KEYS, SCOUT_MAX, MARKET_POOL, MAX_MARKETS, LOWER, WIDER, passes, STRATEGY_VARIANTS, pause, Course;
 var init_course = __esm({
