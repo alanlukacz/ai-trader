@@ -642,6 +642,12 @@ var init_strategies = __esm({
 });
 
 // src/local/risk.ts
+function netIfClosed(side, entry, qty, feeOpen, bid, ask, feePct, slipPct) {
+  const long = side === "BUY";
+  const price = long ? bid * (1 - slipPct / 100) : ask * (1 + slipPct / 100);
+  const gross = (price - entry) * qty * (long ? 1 : -1);
+  return gross - qty * price * feePct / 100 - feeOpen;
+}
 function validateSettings(current, changes) {
   const merged = { ...current };
   for (const [name, raw] of Object.entries(changes)) {
@@ -673,7 +679,7 @@ function positionSize(equity, riskPct, entry, stop, feePct, slippagePct, room) {
   const qty = Math.min(equity * riskPct / 100 / perUnit, room / entry);
   return Math.floor(qty * 1e8) / 1e8;
 }
-var DEFAULTS, LIMITS2, INTEGERS, Rejected, dailyLimitHit;
+var DEFAULTS, MORE_POSITIONS, LIMITS2, INTEGERS, Rejected, dailyLimitHit;
 var init_risk = __esm({
   "src/local/risk.ts"() {
     "use strict";
@@ -686,8 +692,13 @@ var init_risk = __esm({
       duplicate_window_sec: 60,
       max_exposure_pct: 100,
       max_price_age_sec: 30,
-      max_spread_pct: 0.5
+      max_spread_pct: 0.5,
+      // Szybki zysk: pozycję bota z zyskiem netto (po opłatach) co najmniej tyle $, otwartą co najmniej tyle minut,
+      // zamyka się, gdy rynek przestał ją potwierdzać. 0 $ = wyłączone.
+      quick_profit_usd: 10,
+      quick_min_minutes: 5
     };
+    MORE_POSITIONS = { max_open_positions: 15, max_exposure_pct: 200, risk_per_trade_pct: 0.3 };
     LIMITS2 = {
       risk_per_trade_pct: [0.01, 5],
       max_daily_loss_pct: [0.1, 20],
@@ -695,9 +706,11 @@ var init_risk = __esm({
       duplicate_window_sec: [5, 86400],
       max_exposure_pct: [1, 300],
       max_price_age_sec: [5, 120],
-      max_spread_pct: [0.01, 5]
+      max_spread_pct: [0.01, 5],
+      quick_profit_usd: [0, 1e3],
+      quick_min_minutes: [1, 1440]
     };
-    INTEGERS = /* @__PURE__ */ new Set(["max_open_positions", "duplicate_window_sec", "max_price_age_sec"]);
+    INTEGERS = /* @__PURE__ */ new Set(["max_open_positions", "duplicate_window_sec", "max_price_age_sec", "quick_min_minutes"]);
     Rejected = class extends Error {
       constructor(code, message) {
         super(message);
@@ -1978,6 +1991,7 @@ var init_engine = __esm({
     init_learning();
     init_market();
     init_risk();
+    init_report();
     init_strategies();
     ACTIVE_KEY = "aitp.active";
     DEFAULT_WATCHLIST = ["binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT", "binance:PAXGUSDT", "kraken:EURUSD", "kraken:GBPUSD"];
@@ -1987,6 +2001,7 @@ var init_engine = __esm({
         this.market = market;
         this.broker = broker;
         this.ai = ai;
+        this.morePositions();
       }
       db;
       market;
@@ -1999,6 +2014,58 @@ var init_engine = __esm({
       catching = false;
       hiddenAt = null;
       heartbeat = { prices: null, strategies: null };
+      /** Jednorazowo: więcej jednoczesnych pozycji (15 zamiast 10, ekspozycja 200%) przy mniejszym ryzyku na każdą (0,3%).
+       *  Tylko podnosi limity pozycji i tylko obniża ryzyko; Twoje późniejsze zmiany w Ryzyku zostają. */
+      morePositions() {
+        if (this.db.get("upgrade_more_positions", false)) return;
+        const current = this.broker.riskSettings();
+        const saved = { ...this.db.get("risk", {}) };
+        const changed = [];
+        for (const [k, v] of Object.entries(MORE_POSITIONS)) {
+          const better = k === "risk_per_trade_pct" ? current[k] > v : current[k] < v;
+          if (better) {
+            saved[k] = v;
+            changed.push(`${k}: ${current[k]} \u2192 ${v}`);
+          }
+        }
+        if (changed.length) {
+          this.db.set("risk", saved);
+          this.db.event("INFO", "risk", `Wi\u0119cej pozycji przy mniejszym ryzyku: ${changed.join(", ")}`);
+        }
+        this.db.set("upgrade_more_positions", true);
+      }
+      /** Szybki zysk: pozycja bota otwarta co najmniej N minut, z zyskiem netto (po opłatach) co najmniej X $,
+       *  zostaje zamknięta, gdy rynek przestał ją potwierdzać - analiza techniczna na interwale bota nie wskazuje
+       *  już jej kierunku (wynik głosów 0 albo przeciwny). Gdy rynek dalej ją potwierdza, pozycja zostaje do SL/TP. */
+      async quickProfits() {
+        const r = this.broker.riskSettings();
+        const usd = Number(r.quick_profit_usd), minutes = Number(r.quick_min_minutes);
+        if (!(usd > 0) || this.broker.emergency()) return;
+        const costs = this.broker.costs();
+        for (const p of this.broker.openPositions()) {
+          if (!p.strategy || !(p.strategy in STRATEGIES) || now() - p.entry_time < minutes * 60) continue;
+          const q = this.broker.fresh(p.symbol);
+          if (!q) continue;
+          const net = netIfClosed(p.side, p.entry_price, p.qty, p.fee_open, q.bid, q.ask, costs.fee_pct, costs.slippage_pct);
+          if (net < usd) continue;
+          let a;
+          try {
+            a = analyze(await this.market.closedCandles(p.symbol, this.strategyConfig(p.strategy).interval, 300));
+          } catch (error) {
+            if (error instanceof MarketError) continue;
+            throw error;
+          }
+          if (!a) continue;
+          const confirms = p.side === "BUY" ? a.score > 0 : a.score < 0;
+          if (confirms) continue;
+          try {
+            const closed = this.broker.close(p.id, "QUICK_PROFIT");
+            this.db.event("INFO", "trade", `Szybki zysk ${p.symbol} #${p.id}: +${(closed.pnl ?? net).toFixed(2)} $ netto, rynek przesta\u0142 potwierdza\u0107 pozycj\u0119 (g\u0142osy ${a.score})`);
+          } catch (error) {
+            if (!(error instanceof Rejected)) throw error;
+          }
+        }
+      }
       watchlist() {
         return this.db.get("watchlist", DEFAULT_WATCHLIST);
       }
@@ -2113,6 +2180,7 @@ var init_engine = __esm({
         }
       }
       async strategyCycle() {
+        await this.quickProfits();
         for (const c of this.strategies()) {
           if (!c.enabled || this.broker.emergency()) continue;
           for (const symbol of c.symbols) {
