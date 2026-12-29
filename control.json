@@ -298,5 +298,14 @@
   "time": 1798577064.702,
   "path": "/api/course",
   "body": {}
+ },
+ {
+  "id": "my96cick-617922",
+  "time": 1798577066.468,
+  "path": "/api/strategy",
+  "body": {
+   "key": "mfi",
+   "enabled": true
+  }
  }
 ]
