@@ -316,5 +316,14 @@
    "key": "bb_squeeze",
    "enabled": true
   }
+ },
+ {
+  "id": "my96ckxe-0wv3z6",
+  "time": 1798577069.81,
+  "path": "/api/strategy",
+  "body": {
+   "key": "roc_momentum",
+   "enabled": true
+  }
  }
 ]
