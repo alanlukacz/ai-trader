@@ -307,5 +307,14 @@
    "key": "mfi",
    "enabled": true
   }
+ },
+ {
+  "id": "my96cjj1-4zltt7",
+  "time": 1798577067.997,
+  "path": "/api/strategy",
+  "body": {
+   "key": "bb_squeeze",
+   "enabled": true
+  }
  }
 ]
