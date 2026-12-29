@@ -202,5 +202,14 @@
    "key": "ema_cross",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c0ec-fqk734",
+  "time": 1798577043.204,
+  "path": "/api/strategy",
+  "body": {
+   "key": "rsi_reversal",
+   "enabled": true
+  }
  }
 ]
