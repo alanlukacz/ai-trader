@@ -247,5 +247,14 @@
    "key": "supertrend",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c7nb-0ad8kc",
+  "time": 1798577052.599,
+  "path": "/api/strategy",
+  "body": {
+   "key": "donchian",
+   "enabled": true
+  }
  }
 ]
