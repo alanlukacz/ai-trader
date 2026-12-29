@@ -193,5 +193,14 @@
   "time": 1798499272.504,
   "path": "/api/course",
   "body": {}
+ },
+ {
+  "id": "my96bz65-6pfdfn",
+  "time": 1798577041.613,
+  "path": "/api/strategy",
+  "body": {
+   "key": "ema_cross",
+   "enabled": true
+  }
  }
 ]
