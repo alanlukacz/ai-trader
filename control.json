@@ -274,5 +274,14 @@
    "key": "stochastic",
    "enabled": true
   }
+ },
+ {
+  "id": "my96ccxh-ln5wva",
+  "time": 1798577059.445,
+  "path": "/api/strategy",
+  "body": {
+   "key": "cci",
+   "enabled": true
+  }
  }
 ]
