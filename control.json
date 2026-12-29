@@ -256,5 +256,14 @@
    "key": "donchian",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c9bz-75x4as",
+  "time": 1798577054.784,
+  "path": "/api/strategy",
+  "body": {
+   "key": "triple_ema",
+   "enabled": true
+  }
  }
 ]
