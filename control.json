@@ -211,5 +211,14 @@
    "key": "rsi_reversal",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c1q1-kl3fct",
+  "time": 1798577044.921,
+  "path": "/api/strategy",
+  "body": {
+   "key": "macd_trend",
+   "enabled": true
+  }
  }
 ]
