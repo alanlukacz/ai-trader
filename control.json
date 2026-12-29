@@ -292,5 +292,11 @@
    "key": "rsi2",
    "enabled": true
   }
+ },
+ {
+  "id": "my96cgzi-96lu66",
+  "time": 1798577064.702,
+  "path": "/api/course",
+  "body": {}
  }
 ]
