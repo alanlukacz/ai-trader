@@ -283,5 +283,14 @@
    "key": "cci",
    "enabled": true
   }
+ },
+ {
+  "id": "my96ce8x-kbsbic",
+  "time": 1798577061.153,
+  "path": "/api/strategy",
+  "body": {
+   "key": "rsi2",
+   "enabled": true
+  }
  }
 ]
