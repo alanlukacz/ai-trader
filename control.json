@@ -220,5 +220,14 @@
    "key": "macd_trend",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c322-ruxhdp",
+  "time": 1798577046.65,
+  "path": "/api/strategy",
+  "body": {
+   "key": "bollinger",
+   "enabled": true
+  }
  }
 ]
