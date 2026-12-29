@@ -353,5 +353,13 @@
   "body": {
    "id": 46
   }
+ },
+ {
+  "id": "my98ulmg-htbdbg",
+  "time": 1798581269.752,
+  "path": "/api/positions/close",
+  "body": {
+   "id": 47
+  }
  }
 ]
