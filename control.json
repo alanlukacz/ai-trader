@@ -229,5 +229,14 @@
    "key": "bollinger",
    "enabled": true
   }
+ },
+ {
+  "id": "my96c4f1-brjppp",
+  "time": 1798577048.413,
+  "path": "/api/strategy",
+  "body": {
+   "key": "trend",
+   "enabled": true
+  }
  }
 ]
