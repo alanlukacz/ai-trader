@@ -345,5 +345,13 @@
   "body": {
    "id": 45
   }
+ },
+ {
+  "id": "my98uk7j-uljwf3",
+  "time": 1798581267.919,
+  "path": "/api/positions/close",
+  "body": {
+   "id": 46
+  }
  }
 ]
