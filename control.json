@@ -1,149 +1,5 @@
 [
  {
-  "id": "my5qewjs-vw47vm",
-  "time": 1798368905.8,
-  "path": "/api/strategy",
-  "body": {
-   "key": "supertrend",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qexvy-8my9tu",
-  "time": 1798368907.534,
-  "path": "/api/strategy",
-  "body": {
-   "key": "donchian",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qezb7-mpnjso",
-  "time": 1798368909.379,
-  "path": "/api/strategy",
-  "body": {
-   "key": "triple_ema",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf0nm-vaba9c",
-  "time": 1798368911.122,
-  "path": "/api/strategy",
-  "body": {
-   "key": "ichimoku",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf25k-6yo3f0",
-  "time": 1798368913.064,
-  "path": "/api/strategy",
-  "body": {
-   "key": "stochastic",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf3ie-snzi1f",
-  "time": 1798368914.822,
-  "path": "/api/strategy",
-  "body": {
-   "key": "cci",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf4x3-otr4da",
-  "time": 1798368916.647,
-  "path": "/api/strategy",
-  "body": {
-   "key": "rsi2",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf6f5-zotv2z",
-  "time": 1798368918.593,
-  "path": "/api/strategy",
-  "body": {
-   "key": "mfi",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qf911-j34fjl",
-  "time": 1798368921.973,
-  "path": "/api/strategy",
-  "body": {
-   "key": "bb_squeeze",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qfalx-il30ia",
-  "time": 1798368924.021,
-  "path": "/api/strategy",
-  "body": {
-   "key": "keltner",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qfcfd-7e2rxs",
-  "time": 1798368926.377,
-  "path": "/api/strategy",
-  "body": {
-   "key": "roc_momentum",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qfdup-6q59rn",
-  "time": 1798368928.225,
-  "path": "/api/strategy",
-  "body": {
-   "key": "heikin_ashi",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qfgjb-bk6tnc",
-  "time": 1798368931.703,
-  "path": "/api/course",
-  "body": {}
- },
- {
-  "id": "my5qfiwm-6hsum8",
-  "time": 1798368934.774,
-  "path": "/api/course",
-  "body": {}
- },
- {
-  "id": "my5qg37n-a1b88x",
-  "time": 1798368961.091,
-  "path": "/api/course",
-  "body": {}
- },
- {
-  "id": "my5qhi8u-xow4v1",
-  "time": 1798369027.23,
-  "path": "/api/strategy",
-  "body": {
-   "key": "roc_momentum",
-   "enabled": true
-  }
- },
- {
-  "id": "my5qhjbb-ymcq2i",
-  "time": 1798369028.615,
-  "path": "/api/strategy",
-  "body": {
-   "key": "heikin_ashi",
-   "enabled": true
-  }
- },
- {
   "id": "my6gzk21-kir9lp",
   "time": 1798413539.401,
   "path": "/api/settings",
@@ -369,5 +225,11 @@
   "body": {
    "id": 48
   }
+ },
+ {
+  "id": "myagi1lx-9awlax",
+  "time": 1798654587.045,
+  "path": "/api/course",
+  "body": {}
  }
 ]
