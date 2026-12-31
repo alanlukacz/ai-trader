@@ -1,38 +1,5 @@
 [
  {
-  "id": "my6gzk21-kir9lp",
-  "time": 1798413539.401,
-  "path": "/api/settings",
-  "body": {
-   "risk": {
-    "require_stop_loss": true,
-    "risk_per_trade_pct": 0.5,
-    "max_daily_loss_pct": 2,
-    "max_open_positions": 5,
-    "duplicate_window_sec": 60,
-    "max_exposure_pct": 150,
-    "max_price_age_sec": 30,
-    "max_spread_pct": 0.5
-   }
-  }
- },
- {
-  "id": "my6gzqgq-ddfe18",
-  "time": 1798413547.706,
-  "path": "/api/positions/close",
-  "body": {
-   "id": 51
-  }
- },
- {
-  "id": "my6gzt6c-u5q4x6",
-  "time": 1798413551.22,
-  "path": "/api/positions/close",
-  "body": {
-   "id": 55
-  }
- },
- {
   "id": "my7w11az-b19gmb",
   "time": 1798499268.827,
   "path": "/api/course",
@@ -229,6 +196,12 @@
  {
   "id": "myagi1lx-9awlax",
   "time": 1798654587.045,
+  "path": "/api/course",
+  "body": {}
+ },
+ {
+  "id": "myc3dutt-qgqaxc",
+  "time": 1798753488.977,
   "path": "/api/course",
   "body": {}
  }
