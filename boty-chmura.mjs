@@ -1,4 +1,3 @@
-// AI Trader - boty w chmurze (tylko PAPER). Wygenerowane z frontend/src/cloud/run.ts
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res, err) => function __init() {
@@ -105,13 +104,13 @@ var init_db = __esm({
           }
         }
       }
-      /** Usuwa całą pamięć aplikacji z telefonu (tylko na wyraźne życzenie). */
-      static wipe() {
-        localStorage.removeItem(KEY);
-      }
       /** Cała pamięć jako tekst (przeniesienie botów do chmury i z powrotem). */
       dump() {
         return JSON.stringify(this.d);
+      }
+      /** Usuwa całą pamięć aplikacji z telefonu (tylko na wyraźne życzenie). */
+      static wipe() {
+        localStorage.removeItem(KEY);
       }
     };
   }
@@ -510,24 +509,26 @@ var HOLD2, COMMON, ready, crossedUp, n2, emaCross, rsiReversal, macdTrend, bolli
 var init_strategies = __esm({
   "src/local/strategies.ts"() {
     "use strict";
-    init_indicators();
     init_extra();
+    init_indicators();
     HOLD2 = ["HOLD", ""];
     COMMON = {
-      sl_atr: 2,
-      tp_rr: 2,
-      trailing_atr: 0,
-      allow_short: false,
+      // Wyjścia po szkoleniu z 1.01.2027: stop 3 × ATR, który stale podąża za ceną, bez stałego Take Profitu (tp_rr 0).
+      // learning i qualify są wyłączone: w szkoleniu obie przepuszczały gorsze transakcje, niż zatrzymywały.
+      sl_atr: 3,
+      tp_rr: 0,
+      trailing_atr: 3,
+      allow_short: true,
       exit_on_opposite: true,
       trend_filter: true,
       filter_ema: 200,
       adx_filter: 20,
       min_votes: 2,
-      learning: true,
-      breakeven_r: 2,
+      learning: false,
+      breakeven_r: 0,
       profit_trail_atr: 0,
       profit_trail_after_r: 2.5,
-      qualify: true,
+      qualify: false,
       ai_veto: true,
       ai_veto_prob: 60
     };
@@ -622,7 +623,7 @@ var init_strategies = __esm({
       min_adx: [0, 80],
       min_probability: [50, 100],
       sl_atr: [0.3, 10],
-      tp_rr: [0.3, 10],
+      tp_rr: [0, 10],
       trailing_atr: [0, 10],
       filter_ema: [20, 400],
       adx_filter: [0, 60],
@@ -652,8 +653,8 @@ function validateSettings(current, changes) {
   const merged = { ...current };
   for (const [name, raw] of Object.entries(changes)) {
     let value = raw;
-    if (name === "require_stop_loss") {
-      if (typeof value !== "boolean") throw new ValueError("require_stop_loss: wymagana warto\u015B\u0107 tak/nie");
+    if (SWITCHES.has(name)) {
+      if (typeof value !== "boolean") throw new ValueError(`${name}: wymagana warto\u015B\u0107 tak/nie`);
     } else if (name in LIMITS2) {
       const [low, high] = LIMITS2[name];
       if (typeof value !== "number" || !Number.isFinite(value) || value < low || value > high)
@@ -673,13 +674,17 @@ function checkLevels(side, reference, sl, tp) {
   if (sl !== null && (reference - sl) * direction <= 0) throw new Rejected("BAD_SL", "Stop Loss po z\u0142ej stronie ceny.");
   if (tp !== null && (tp - reference) * direction <= 0) throw new Rejected("BAD_TP", "Take Profit po z\u0142ej stronie ceny.");
 }
+function stopReason(side, entry, sl, initRisk) {
+  const sign = side === "BUY" ? 1 : -1;
+  return initRisk && (sl - (entry - sign * initRisk)) * sign > entry * 1e-9 ? "TRAILING_STOP" : "STOP_LOSS";
+}
 function positionSize(equity, riskPct, entry, stop, feePct, slippagePct, room) {
   const perUnit = Math.abs(entry - stop) + (entry + stop) * feePct / 100 + stop * slippagePct / 100;
   if (perUnit <= 0 || equity <= 0 || room <= 0) return 0;
   const qty = Math.min(equity * riskPct / 100 / perUnit, room / entry);
   return Math.floor(qty * 1e8) / 1e8;
 }
-var DEFAULTS, MORE_POSITIONS, LIMITS2, INTEGERS, Rejected, dailyLimitHit;
+var DEFAULTS, MORE_POSITIONS, LIMITS2, INTEGERS, SWITCHES, Rejected, dailyLimitHit;
 var init_risk = __esm({
   "src/local/risk.ts"() {
     "use strict";
@@ -696,7 +701,11 @@ var init_risk = __esm({
       // Szybki zysk: pozycję bota z zyskiem netto (po opłatach) co najmniej tyle $, otwartą co najmniej tyle minut,
       // zamyka się, gdy rynek przestał ją potwierdzać. 0 $ = wyłączone.
       quick_profit_usd: 10,
-      quick_min_minutes: 5
+      quick_min_minutes: 5,
+      // Najwyżej tyle pozycji botów w jedną stronę (kupno albo sprzedaż) - rynki krypto chodzą razem, więc 15 kupna to jeden duży zakład.
+      max_same_side: 10,
+      // Każda pozycja ma stop, który sam podąża za ceną (nigdy się nie cofa), także otwarta ręcznie.
+      trail_always: true
     };
     MORE_POSITIONS = { max_open_positions: 15, max_exposure_pct: 200, risk_per_trade_pct: 0.3 };
     LIMITS2 = {
@@ -708,9 +717,11 @@ var init_risk = __esm({
       max_price_age_sec: [5, 120],
       max_spread_pct: [0.01, 5],
       quick_profit_usd: [0, 1e3],
-      quick_min_minutes: [1, 1440]
+      quick_min_minutes: [1, 1440],
+      max_same_side: [1, 50]
     };
-    INTEGERS = /* @__PURE__ */ new Set(["max_open_positions", "duplicate_window_sec", "max_price_age_sec", "quick_min_minutes"]);
+    INTEGERS = /* @__PURE__ */ new Set(["max_open_positions", "duplicate_window_sec", "max_price_age_sec", "quick_min_minutes", "max_same_side"]);
+    SWITCHES = /* @__PURE__ */ new Set(["require_stop_loss", "trail_always"]);
     Rejected = class extends Error {
       constructor(code, message) {
         super(message);
@@ -832,7 +843,7 @@ var init_broker = __esm({
         const long = p.side === "BUY";
         const price = long ? q.bid : q.ask;
         let sl = p.sl;
-        if (sl !== null && (long ? price <= sl : price >= sl)) return "STOP_LOSS";
+        if (sl !== null && (long ? price <= sl : price >= sl)) return stopReason(p.side, p.entry_price, sl, p.init_risk);
         if (p.tp !== null && (long ? price >= p.tp : price <= p.tp)) return "TAKE_PROFIT";
         if (p.trail) {
           const candidate = long ? price - p.trail : price + p.trail;
@@ -870,11 +881,22 @@ var init_broker = __esm({
           if (newSl !== sl) this.db.event("INFO", "trade", `#${p.id} ${p.symbol}: stop przesuni\u0119ty na ${g8(newSl)} (zysk ${gainR.toFixed(1)}R)`);
         }
       }
-      /** Pozycje bez zasad ochrony dostają je z ustawień swojego bota; reszta bez zmian. */
+      /** Otwarte pozycje dostają zasady ochrony swojego bota, a przy włączonym „stop zawsze podąża” także odstęp stopa.
+       *  Odstęp nie jest większy niż początkowy Stop Loss, więc ryzyko pozycji nie rośnie. SL, TP i ilość bez zmian. */
       adoptOpenPositions(configs) {
         let adopted = 0;
+        const always = this.riskSettings().trail_always;
         for (const p of this.openPositions()) {
           const params = configs[p.strategy]?.params;
+          if (always && p.sl !== null && !p.trail) {
+            const initial = p.init_risk || Math.abs(p.entry_price - p.sl);
+            const wanted = params?.trailing_atr && p.atr ? params.trailing_atr * p.atr : initial;
+            if (initial > 0) {
+              p.trail = Math.min(wanted, initial);
+              this.db.event("INFO", "trade", `#${p.id} ${p.symbol}: stop b\u0119dzie pod\u0105\u017Ca\u0142 za cen\u0105 w odst\u0119pie ${g8(p.trail)}`);
+              adopted++;
+            }
+          }
           if (!params || p.sl === null) continue;
           if (p.init_risk) {
             if (p.be_r !== params.breakeven_r || p.ptrail_atr !== params.profit_trail_atr || p.ptrail_after !== params.profit_trail_after_r) {
@@ -920,6 +942,11 @@ var init_broker = __esm({
         if (this.openPositions().length >= this.riskSettings().max_open_positions) return "Osi\u0105gni\u0119to maksymaln\u0105 liczb\u0119 otwartych pozycji.";
         return null;
       }
+      /** Limit pozycji w jedną stronę dotyczy botów; ręczne zlecenia ogranicza tylko łączna liczba pozycji. */
+      sideLimit(side) {
+        const limit = this.riskSettings().max_same_side;
+        return this.openPositions().filter((p) => p.side === side).length >= limit ? `Osi\u0105gni\u0119to limit ${limit} pozycji w jedn\u0105 stron\u0119 (${side === "BUY" ? "kupno" : "sprzeda\u017C"}).` : null;
+      }
       open(symbol, side, o = {}) {
         const strategy = o.strategy ?? "manual";
         try {
@@ -934,7 +961,7 @@ var init_broker = __esm({
         if (side !== "BUY" && side !== "SELL") throw new Rejected("INVALID", "Kierunek musi by\u0107 BUY albo SELL.");
         const sl = o.sl == null ? null : positive(o.sl, "Stop Loss");
         const tp = o.tp == null ? null : positive(o.tp, "Take Profit");
-        const trail = !o.trail ? null : positive(o.trail, "Trailing");
+        let trail = !o.trail ? null : positive(o.trail, "Trailing");
         let qty = o.qty == null ? null : positive(o.qty, "Ilo\u015B\u0107");
         const settings = this.riskSettings(), costs = this.costs();
         const quote = this.fresh(symbol);
@@ -942,7 +969,7 @@ var init_broker = __esm({
         const value = this.valuation();
         if (!value.fresh) throw new Rejected("STALE_ACCOUNT", "Brak aktualnych cen otwartych pozycji.");
         this.updateDay();
-        const reason = this.blockReason();
+        const reason = this.blockReason() ?? (strategy === "manual" ? null : this.sideLimit(side));
         if (reason) throw new Rejected("BLOCKED", reason);
         const spreadPct = (quote.ask - quote.bid) / quote.ask * 100;
         if (spreadPct > settings.max_spread_pct) throw new Rejected("SPREAD", `Spread ${spreadPct.toFixed(2)}% przekracza limit.`);
@@ -950,6 +977,7 @@ var init_broker = __esm({
         const long = side === "BUY";
         const entry = long ? quote.ask * (1 + costs.slippage_pct / 100) : quote.bid * (1 - costs.slippage_pct / 100);
         checkLevels(side, long ? quote.bid : quote.ask, sl, tp);
+        if (trail === null && sl !== null && settings.trail_always) trail = Math.abs(entry - sl);
         for (const p of value.positions)
           if (p.symbol === symbol && strategy !== "manual" && p.strategy === strategy)
             throw new Rejected("DUPLICATE", "Ta strategia ma ju\u017C pozycj\u0119 na tym instrumencie.");
@@ -1014,6 +1042,9 @@ var init_broker = __esm({
         const open = this.openPositions();
         const settings = this.riskSettings(), costs = this.costs();
         if (open.length >= settings.max_open_positions) throw new Rejected("BLOCKED", "Osi\u0105gni\u0119to maksymaln\u0105 liczb\u0119 otwartych pozycji.");
+        const limited = this.sideLimit(side);
+        if (limited) throw new Rejected("BLOCKED", limited);
+        if (this.account().halted_day === new Date(when * 1e3).toISOString().slice(0, 10)) throw new Rejected("BLOCKED", "Osi\u0105gni\u0119to dzienny limit straty (blokada do 00:00 UTC).");
         if (open.some((p) => p.symbol === symbol && p.strategy === o.strategy)) throw new Rejected("DUPLICATE", "Ta strategia ma ju\u017C pozycj\u0119 na tym instrumencie.");
         if (this.db.d.trades.some((t) => t.strategy === o.strategy && t.symbol === symbol && t.candle_time === o.candle_time))
           throw new Rejected("DUPLICATE", "Ten sygna\u0142 zosta\u0142 ju\u017C wykonany.");
@@ -1042,7 +1073,7 @@ var init_broker = __esm({
           entry_time: when,
           sl: o.sl,
           tp: o.tp,
-          trail: null,
+          trail: o.trail ?? (settings.trail_always ? Math.abs(entry - o.sl) : null),
           exit_price: null,
           exit_time: null,
           exit_reason: null,
@@ -1066,8 +1097,9 @@ var init_broker = __esm({
         this.db.event("INFO", "trade", `Otwarto ${side} ${qty.toFixed(8)} ${symbol} @ ${g8(entry)} (${o.strategy}, sygna\u0142 z czasu, gdy aplikacja by\u0142a w tle)`);
         return row;
       }
-      /** Prowadzi pozycję przez świece z przerwy: SL przed TP w tej samej świecy, potem ochrona zysku
-       *  na zamknięciu świecy - tak samo jak backtest. Zwraca zamkniętą pozycję albo null. */
+      /** Prowadzi pozycję przez świece z przerwy: SL przed TP w tej samej świecy, potem przesunięcie stopa - tak samo
+       *  jak backtest. Zamknięcie następuje po cenie stopa (jak zlecenie leżące na giełdzie), a nie po cenie z chwili
+       *  sprawdzenia. Zwraca zamkniętą pozycję albo null. */
       replay(p, candles, seconds, halfSpreadPct = 0.01) {
         const long = p.side === "BUY";
         const f = long ? 1 - halfSpreadPct / 100 : 1 + halfSpreadPct / 100;
@@ -1075,7 +1107,7 @@ var init_broker = __esm({
           if (c.t + seconds <= p.entry_time) continue;
           const opening = c.o * f, high = c.h * f, low = c.l * f;
           if (p.sl !== null && (long ? low <= p.sl : high >= p.sl))
-            return this.closeHistorical(p, long ? Math.min(p.sl, opening) : Math.max(p.sl, opening), c.t + seconds, "STOP_LOSS");
+            return this.closeHistorical(p, long ? Math.min(p.sl, opening) : Math.max(p.sl, opening), c.t + seconds, stopReason(p.side, p.entry_price, p.sl, p.init_risk));
           if (p.tp !== null && (long ? high >= p.tp : low <= p.tp))
             return this.closeHistorical(p, p.tp, c.t + seconds, "TAKE_PROFIT");
           if (p.trail) {
@@ -1083,6 +1115,8 @@ var init_broker = __esm({
             if (p.sl === null || (long ? candidate > p.sl : candidate < p.sl)) p.sl = candidate;
           }
           this.protectProfit(p, c.c * f, p.sl);
+          if (p.sl !== null && (long ? c.c * f <= p.sl : c.c * f >= p.sl))
+            return this.closeHistorical(p, p.sl, c.t + seconds, stopReason(p.side, p.entry_price, p.sl, p.init_risk));
         }
         this.db.save();
         return null;
@@ -1121,7 +1155,7 @@ var init_broker = __esm({
         if (!p) throw new Rejected("NOT_FOUND", "Brak takiej otwartej pozycji.");
         const s = sl === null ? null : positive(sl, "Stop Loss");
         const t = tp === null ? null : positive(tp, "Take Profit");
-        const tr = !trail ? null : positive(trail, "Trailing");
+        const tr = trail ? positive(trail, "Trailing") : this.riskSettings().trail_always && s !== null ? p.trail ?? p.init_risk : null;
         if (s === null && this.riskSettings().require_stop_loss) throw new Rejected("NO_SL", "Stop Loss jest wymagany.");
         const q = this.fresh(p.symbol);
         if (!q) throw new Rejected("STALE_PRICE", "Brak aktualnej ceny.");
@@ -1627,7 +1661,7 @@ var init_ai = __esm({
     };
     PROVIDERS = {
       none: { base_url: "", model: "" },
-      anthropic: { base_url: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
+      anthropic: { base_url: "https://api.anthropic.com", model: "claude-opus-5-6" },
       openai: { base_url: "https://api.openai.com/v1", model: "" },
       ollama: { base_url: "http://localhost:11434/v1", model: "qwen3" },
       gemini: { base_url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3.8-flash" },
@@ -1795,7 +1829,17 @@ function run(candles, strategy, rawParams, riskSettings, initial = 1e4, feePct =
     const gross = (price - pos.entry) * pos.qty * (long ? 1 : -1);
     const fee = price * pos.qty * feePct / 100;
     balance += gross - fee;
-    trades.push({ side: pos.side, entry_time: pos.time, exit_time: when, entry: pos.entry, exit: price, qty: pos.qty, pnl: gross - fee - pos.fee, reason });
+    trades.push({
+      side: pos.side,
+      entry_time: pos.time,
+      exit_time: when,
+      entry: pos.entry,
+      exit: price,
+      qty: pos.qty,
+      pnl: gross - fee - pos.fee,
+      r: (gross - fee - pos.fee) / (pos.qty * pos.unit),
+      reason
+    });
   };
   candles.forEach((candle, i) => {
     const today = new Date(candle.t * 1e3).toISOString().slice(0, 10);
@@ -1836,11 +1880,13 @@ function run(candles, strategy, rawParams, riskSettings, initial = 1e4, feePct =
             fee,
             time: candle.t,
             sl,
-            tp: entry + sign * distance * Number(params.tp_rr),
-            trail: atrValue * Number(params.trailing_atr),
+            tp: Number(params.tp_rr) ? entry + sign * distance * Number(params.tp_rr) : null,
+            trail: atrValue * Number(params.trailing_atr) || (riskSettings.trail_always ? distance : 0),
             risk: distance,
             atr: atrValue,
-            best: entry
+            best: entry,
+            // pełna strata na początkowym stopie razem z kosztami = 1R
+            unit: distance + (entry + sl) * feePct / 100 + sl * slippagePct / 100
           };
         }
       }
@@ -1850,9 +1896,9 @@ function run(candles, strategy, rawParams, riskSettings, initial = 1e4, feePct =
       const f = long ? 1 - half : 1 + half;
       const opening = candle.o * f, high = candle.h * f, low = candle.l * f;
       if (long ? low <= position.sl : high >= position.sl) {
-        close(position, long ? Math.min(position.sl, opening) : Math.max(position.sl, opening), candle.t, "STOP_LOSS");
+        close(position, long ? Math.min(position.sl, opening) : Math.max(position.sl, opening), candle.t, stopReason(position.side, position.entry, position.sl, position.risk));
         position = null;
-      } else if (long ? high >= position.tp : low <= position.tp) {
+      } else if (position.tp !== null && (long ? high >= position.tp : low <= position.tp)) {
         close(position, position.tp, candle.t, "TAKE_PROFIT");
         position = null;
       }
@@ -1862,6 +1908,13 @@ function run(candles, strategy, rawParams, riskSettings, initial = 1e4, feePct =
       else position.sl = Math.min(position.sl, candle.l * (1 + half) + position.trail);
     }
     if (position) protectProfit(position, candle.c * (position.side === "BUY" ? 1 - half : 1 + half), params, feePct, slippagePct);
+    if (position) {
+      const end = candle.c * (position.side === "BUY" ? 1 - half : 1 + half);
+      if (position.side === "BUY" ? end <= position.sl : end >= position.sl) {
+        close(position, position.sl, candle.t, stopReason(position.side, position.entry, position.sl, position.risk));
+        position = null;
+      }
+    }
     if (i === candles.length - 1 && position) {
       close(position, candle.c * (position.side === "BUY" ? 1 - half : 1 + half), candle.t, "END");
       position = null;
@@ -1943,16 +1996,16 @@ function decide(pnls, lastExit, now2, prior) {
   const virtual = real.length < WINDOW ? (prior ?? []).slice(-(WINDOW - real.length)) : [];
   const recent = [...virtual, ...real];
   if (recent.length < MIN_TRADES) return { scale: 1, paused: false, note: `zbiera do\u015Bwiadczenie (${recent.length}/${MIN_TRADES} transakcji)` };
-  const stats = summarize(recent);
-  const factor = stats.profit_factor;
+  const stats2 = summarize(recent);
+  const factor = stats2.profit_factor;
   const source = virtual.length ? ` z historii: ${virtual.length} wirt. + ${real.length} prawd.` : "";
   if (real.length < MIN_TRADES) {
-    if (factor !== null && factor < 0.7 && stats.pnl < 0) return { scale: 0.5, paused: false, note: `po\u0142owa ryzyka (PF ${factor.toFixed(2)}${source})` };
+    if (factor !== null && factor < 0.7 && stats2.pnl < 0) return { scale: 0.5, paused: false, note: `po\u0142owa ryzyka (PF ${factor.toFixed(2)}${source})` };
     if (factor !== null && factor < 1) return { scale: 0.75, paused: false, note: `ostro\u017Cniej, 75% ryzyka (PF ${factor.toFixed(2)}${source})` };
     const shown = factor === null ? "-" : Math.min(factor, 99).toFixed(2);
     return { scale: 1, paused: false, note: `ryzyko bez zmian (PF ${shown}${source})` };
   }
-  if (factor !== null && factor < 0.7 && stats.pnl < 0) {
+  if (factor !== null && factor < 0.7 && stats2.pnl < 0) {
     if (lastExit !== null && now2 - lastExit < COOLDOWN_SEC)
       return { scale: 0, paused: true, note: `przerwa po s\u0142abej serii (PF ${factor.toFixed(2)}) - wraca po odpoczynku` };
     return { scale: 0.5, paused: false, note: `pr\xF3bnie, po\u0142owa ryzyka (PF ${factor.toFixed(2)})` };
@@ -1976,182 +2029,28 @@ var init_learning = __esm({
 });
 
 // src/local/preset.ts
-var PRESET;
+var MARKETS, TEAM, REST, PRESET;
 var init_preset = __esm({
   "src/local/preset.ts"() {
     "use strict";
+    MARKETS = "BTC ETH SOL XRP DOGE TRX NEAR ADA UNI LINK LTC XLM AVAX FET BCH FIL INJ DOT ICP SHIB CRV CAKE ALGO ETC ATOM GALA RUNE CHZ AR STX".split(" ").map((coin) => `binance:${coin}USDT`);
+    TEAM = ["ichimoku", "keltner", "donchian", "rsi2"];
+    REST = ["ema_cross", "rsi_reversal", "macd_trend", "bollinger", "trend", "supertrend", "triple_ema", "stochastic", "cci", "mfi", "bb_squeeze", "roc_momentum", "heikin_ashi"];
     PRESET = {
-      "id": "strojenie-2026-12-29",
-      "made": "2026-12-28T23:31:36.626Z",
-      "bots": [
-        {
-          "key": "ema_cross",
-          "enabled": false
-        },
-        {
-          "key": "rsi_reversal",
-          "enabled": false
-        },
-        {
-          "key": "macd_trend",
-          "enabled": false
-        },
-        {
-          "key": "bollinger",
-          "enabled": false
-        },
-        {
-          "key": "trend",
-          "enabled": false
-        },
-        {
-          "key": "supertrend",
-          "enabled": false
-        },
-        {
-          "key": "donchian",
-          "enabled": false
-        },
-        {
-          "key": "triple_ema",
-          "enabled": false
-        },
-        {
-          "key": "ichimoku",
-          "enabled": true,
-          "interval": "H4",
-          "symbols": [
-            "binance:STRKUSDT",
-            "binance:UNIUSDT",
-            "binance:PAXGUSDT",
-            "binance:PUMPUSDT",
-            "binance:ZECUSDT",
-            "binance:BANKUSDT",
-            "binance:PNUTUSDT",
-            "binance:XRPUSDT",
-            "binance:ARBUSDT",
-            "binance:HBARUSDT"
-          ],
-          "params": {
-            "sl_atr": 2,
-            "tp_rr": 3,
-            "trailing_atr": 0,
-            "allow_short": false,
-            "exit_on_opposite": true,
-            "trend_filter": true,
-            "filter_ema": 200,
-            "adx_filter": 20,
-            "min_votes": 2,
-            "learning": true,
-            "breakeven_r": 2,
-            "profit_trail_atr": 0,
-            "profit_trail_after_r": 2.5,
-            "qualify": true,
-            "ai_veto": true,
-            "ai_veto_prob": 60,
-            "tenkan": 9,
-            "kijun": 26,
-            "senkou": 52
-          }
-        },
-        {
-          "key": "stochastic",
-          "enabled": false
-        },
-        {
-          "key": "cci",
-          "enabled": false
-        },
-        {
-          "key": "rsi2",
-          "enabled": false
-        },
-        {
-          "key": "mfi",
-          "enabled": false
-        },
-        {
-          "key": "bb_squeeze",
-          "enabled": false
-        },
-        {
-          "key": "keltner",
-          "enabled": true,
-          "interval": "D1",
-          "symbols": [
-            "binance:ZECUSDT",
-            "binance:PAXGUSDT",
-            "binance:TRXUSDT",
-            "binance:ARBUSDT",
-            "binance:ENAUSDT",
-            "binance:PEPEUSDT",
-            "binance:ALGOUSDT",
-            "binance:ETHUSDT",
-            "binance:VTHOUSDT",
-            "binance:SUIUSDT"
-          ],
-          "params": {
-            "sl_atr": 2,
-            "tp_rr": 2,
-            "trailing_atr": 0,
-            "allow_short": false,
-            "exit_on_opposite": true,
-            "trend_filter": false,
-            "filter_ema": 200,
-            "adx_filter": 0,
-            "min_votes": 1,
-            "learning": true,
-            "breakeven_r": 2,
-            "profit_trail_atr": 0,
-            "profit_trail_after_r": 2.5,
-            "qualify": true,
-            "ai_veto": true,
-            "ai_veto_prob": 60,
-            "period": 20,
-            "multiplier": 2
-          }
-        },
-        {
-          "key": "roc_momentum",
-          "enabled": false
-        },
-        {
-          "key": "heikin_ashi",
-          "enabled": true,
-          "interval": "H4",
-          "symbols": [
-            "binance:STRKUSDT",
-            "binance:ZECUSDT",
-            "binance:BELUSDT",
-            "binance:HOMEUSDT",
-            "binance:ZROUSDT",
-            "binance:CATIUSDT",
-            "binance:PAXGUSDT",
-            "binance:TRXUSDT",
-            "binance:UNIUSDT",
-            "binance:NEARUSDT"
-          ],
-          "params": {
-            "sl_atr": 3,
-            "tp_rr": 3,
-            "trailing_atr": 0,
-            "allow_short": false,
-            "exit_on_opposite": true,
-            "trend_filter": true,
-            "filter_ema": 200,
-            "adx_filter": 20,
-            "min_votes": 2,
-            "learning": true,
-            "breakeven_r": 2,
-            "profit_trail_atr": 0,
-            "profit_trail_after_r": 2.5,
-            "qualify": true,
-            "ai_veto": true,
-            "ai_veto_prob": 60,
-            "trend_ema": 50
-          }
-        }
-      ]
+      id: "szkolenie-2027-01-01",
+      made: "2027-01-01",
+      bots: [
+        ...TEAM.map((key) => ({ key, enabled: true, interval: "H4", symbols: MARKETS, params: {} })),
+        ...REST.map((key) => ({ key, enabled: false, interval: "H4", symbols: MARKETS, params: {} })),
+        { key: "ai_combined", enabled: false, interval: "H4", symbols: MARKETS.slice(0, 3), params: {} }
+      ],
+      risk: {
+        risk_per_trade_pct: ["max", 0.2],
+        max_daily_loss_pct: ["max", 2],
+        max_open_positions: ["set", 15],
+        max_same_side: ["set", 10],
+        quick_profit_usd: ["min", 30]
+      }
     };
   }
 });
@@ -2161,7 +2060,11 @@ var engine_exports = {};
 __export(engine_exports, {
   Engine: () => Engine
 });
-var ACTIVE_KEY, DEFAULT_WATCHLIST, Engine;
+function smallTarget(distance, tpRr, price, roundTripPct) {
+  const pct = distance * (tpRr || 1) / price * 100;
+  return pct < 4 * roundTripPct ? `pomini\u0119to: ${tpRr ? "zysk z TP" : "typowy ruch"} ${pct.toFixed(2)}% za ma\u0142y wobec koszt\xF3w` : null;
+}
+var ACTIVE_KEY, MAX_SYMBOLS, DEFAULT_WATCHLIST, Engine;
 var init_engine = __esm({
   "src/local/engine.ts"() {
     "use strict";
@@ -2171,11 +2074,12 @@ var init_engine = __esm({
     init_indicators();
     init_learning();
     init_market();
-    init_risk();
-    init_report();
     init_preset();
+    init_report();
+    init_risk();
     init_strategies();
     ACTIVE_KEY = "aitp.active";
+    MAX_SYMBOLS = 30;
     DEFAULT_WATCHLIST = ["binance:BTCUSDT", "binance:ETHUSDT", "binance:SOLUSDT", "binance:PAXGUSDT", "kraken:EURUSD", "kraken:GBPUSD"];
     Engine = class {
       constructor(db, market, broker, ai) {
@@ -2199,8 +2103,8 @@ var init_engine = __esm({
       heartbeat = { prices: null, strategies: null };
       /** Jednorazowo: ustawienia botów ze strojenia na historii rynku (interwał, rynki, parametry, które włączyć).
        *  Zmienia tylko ustawienia strategii - transakcje, historia i doświadczenie botów zostają. */
-      applyPreset() {
-        if (this.db.get("preset_applied", "") === PRESET.id) return;
+      applyPreset(force = false) {
+        if (!force && this.db.get("preset_applied", "") === PRESET.id) return;
         const on = [];
         for (const b of PRESET.bots) {
           if (!(b.key in STRATEGIES)) continue;
@@ -2221,7 +2125,22 @@ var init_engine = __esm({
           });
           if (b.enabled) on.push(`${STRATEGIES[b.key].name} ${b.interval}`);
         }
-        this.db.event("INFO", "strategy", `Nowe ustawienia bot\xF3w ze strojenia (${PRESET.made.slice(0, 10)}). W\u0142\u0105czone: ${on.join(", ") || "brak"}`);
+        if (PRESET.risk) {
+          const current = this.broker.riskSettings();
+          const saved = { ...this.db.get("risk", {}) }, changed = [];
+          for (const [k, [rule, value]] of Object.entries(PRESET.risk)) {
+            const next = rule === "max" ? Math.min(current[k], value) : rule === "min" ? current[k] > 0 ? Math.max(current[k], value) : 0 : value;
+            if (next !== current[k]) {
+              saved[k] = next;
+              changed.push(`${k}: ${current[k]} \u2192 ${next}`);
+            }
+          }
+          if (changed.length) {
+            this.db.set("risk", saved);
+            this.db.event("INFO", "risk", `Ryzyko po szkoleniu: ${changed.join(", ")}`);
+          }
+        }
+        this.db.event("INFO", "strategy", `Nowe ustawienia bot\xF3w ze szkolenia (${PRESET.made.slice(0, 10)}). W\u0142\u0105czone: ${on.join(", ") || "brak"}`);
         this.db.set("preset_applied", PRESET.id);
       }
       /** Jednorazowo: więcej jednoczesnych pozycji (15 zamiast 10, ekspozycja 200%) przy mniejszym ryzyku na każdą (0,3%).
@@ -2314,7 +2233,8 @@ var init_engine = __esm({
           for (const symbol of c.symbols) {
             const [pnls, lastExit] = this.pairPnls(c.key, symbol);
             const q = this.qualEntry(c, symbol);
-            const pair = { ...decide(pnls, lastExit, t, q?.history_pnls), trades: pnls.length, virtual: q?.history_pnls.length ?? 0 };
+            const lesson = c.params.learning ? decide(pnls, lastExit, t, q?.history_pnls) : { scale: 1, paused: false, note: "sta\u0142e ryzyko na transakcj\u0119" };
+            const pair = { ...lesson, trades: pnls.length, virtual: q?.history_pnls.length ?? 0 };
             if (q) {
               pair.qualified = q.ok;
               pair.note = `${pair.note}; ${q.note}`;
@@ -2342,7 +2262,7 @@ var init_engine = __esm({
         }
         if ("symbols" in changes) {
           const symbols = changes.symbols;
-          if (!Array.isArray(symbols) || symbols.length < 1 || symbols.length > 10) throw new ValueError("wybierz od 1 do 10 instrument\xF3w");
+          if (!Array.isArray(symbols) || symbols.length < 1 || symbols.length > MAX_SYMBOLS) throw new ValueError(`wybierz od 1 do ${MAX_SYMBOLS} instrument\xF3w`);
           for (const s of symbols) this.market.split(String(s));
           const fresh = symbols.filter((s) => !config.symbols.includes(s) && !this.watchlist().includes(s));
           if (fresh.length) {
@@ -2373,13 +2293,15 @@ var init_engine = __esm({
           this.broker.setEmergency(true);
           await this.stopAllStrategies();
         }
-        if (active && closePositions) await this.priceCycle();
+        if (active && closePositions) await this.priceCycle(true);
         return this.broker.setEmergency(active, closePositions);
       }
-      async priceCycle() {
-        let symbols = [...this.broker.openPositions().map((p) => p.symbol), ...this.watchlist()];
-        for (const c of this.strategies()) if (c.enabled) symbols = symbols.concat(c.symbols);
-        this.broker.update(await this.market.quotes([...new Set(symbols)]));
+      /** `force` - także podczas nadrabiania przerwy (EMERGENCY STOP nie może na nic czekać). */
+      async priceCycle(force = false) {
+        const symbols = [...this.broker.openPositions().map((p) => p.symbol), ...this.watchlist()];
+        const quotes = await this.market.quotes([...new Set(symbols)]);
+        if (this.catching && !force) return;
+        this.broker.update(quotes);
         this.heartbeat.prices = now();
         if (now() - this.lastSnapshot >= 60) {
           const value = this.broker.valuation();
@@ -2409,6 +2331,8 @@ var init_engine = __esm({
       }
       async evaluate(c, symbol) {
         const { key, interval, params } = c;
+        const expected = (Math.floor(now() / INTERVALS[interval]) - 1) * INTERVALS[interval];
+        if ((this.seen.get(`${key}|${symbol}|${interval}`) ?? 0) >= expected) return;
         const candles = await this.market.closedCandles(symbol, interval, 400);
         if (candles.length < 60) return;
         const candle = candles[candles.length - 1];
@@ -2500,15 +2424,15 @@ var init_engine = __esm({
         const costs = this.broker.costs();
         const spreadPct = (quote.ask - quote.bid) / quote.ask * 100;
         const roundTrip = 2 * costs.fee_pct + 2 * costs.slippage_pct + spreadPct;
-        const tpPct = distance * Number(params.tp_rr) / reference * 100;
-        if (tpPct < 4 * roundTrip) return [...notes, `pomini\u0119to: zysk z TP ${tpPct.toFixed(2)}% za ma\u0142y wobec koszt\xF3w`].join("; ");
+        const tooSmall = smallTarget(distance, Number(params.tp_rr), reference, roundTrip);
+        if (tooSmall) return [...notes, tooSmall].join("; ");
         const veto = await this.aiOpinion(c, symbol, action);
         if (veto.startsWith("pomini\u0119to")) return [...notes, veto].join("; ");
         if (veto) notes.push(veto);
         try {
           const trade = this.broker.open(symbol, action, {
             sl: reference - sign * distance,
-            tp: reference + sign * distance * Number(params.tp_rr),
+            tp: Number(params.tp_rr) ? reference + sign * distance * Number(params.tp_rr) : null,
             trail: atrValue * Number(params.trailing_atr) || null,
             strategy: key,
             candle_time: candleTime,
@@ -2534,7 +2458,7 @@ var init_engine = __esm({
             bot: c.name,
             cena: quote ? action === "BUY" ? quote.ask : quote.bid : null,
             stop_loss_x_atr: params.sl_atr,
-            take_profit_x_ryzyko: params.tp_rr
+            take_profit_x_ryzyko: params.tp_rr || "brak - stop pod\u0105\u017Ca za cen\u0105"
           });
         } catch (error) {
           this.db.event("WARN", "ai", `${c.name} ${symbol}: AI niedost\u0119pne (${String(error.message).slice(0, 160)})`);
@@ -2550,7 +2474,7 @@ var init_engine = __esm({
       async warmQualifications(limit = 2) {
         let done = 0;
         for (const c of this.strategies()) {
-          if (!c.enabled || c.key === "ai_combined") continue;
+          if (!c.enabled || c.key === "ai_combined" || !(c.params.qualify || c.params.learning)) continue;
           for (const symbol of c.symbols) {
             if (done >= limit) return;
             const entry = this.qualEntry(c, symbol);
@@ -2628,8 +2552,9 @@ var init_engine = __esm({
        *  ceny i SL/TP, nadrobienie świec zamkniętych od poprzedniego przebiegu, ocena najnowszej świecy. */
       async cloudCycle(from) {
         this.broker.adoptOpenPositions(Object.fromEntries(this.strategies().map((c) => [c.key, c])));
-        await this.priceCycle();
+        Object.assign(this.broker.marks, await this.market.quotes(this.broker.openPositions().map((p) => p.symbol)));
         await this.catchUp(from, true);
+        await this.priceCycle();
         await this.strategyCycle();
         await this.priceCycle();
       }
@@ -2674,14 +2599,14 @@ var init_engine = __esm({
         }
       }
       /** SL/TP pozycji na drobnych świecach z przerwy (M5, przy długiej przerwie M15 lub H1). */
-      async replayPosition(p, from) {
+      async replayPosition(p, from, until = now()) {
         const gap = now() - from;
         const [provider] = this.market.split(p.symbol);
         const cap = Math.min(provider.max_candles, 1e3) - 5;
         const interval = gap / 300 < cap ? "M5" : gap / 900 < cap ? "M15" : gap / 3600 < cap ? "H1" : "H4";
         const seconds = INTERVALS[interval];
         const start = Math.floor(Math.max(from, p.entry_time) / seconds) * seconds;
-        const candles = (await this.market.history(p.symbol, interval, start)).filter((c) => c.t + seconds <= now());
+        const candles = (await this.market.history(p.symbol, interval, start)).filter((c) => c.t + seconds <= until).map((c) => c.t < Math.max(from, p.entry_time) ? { ...c, o: c.c, h: c.c, l: c.c } : c);
         return this.broker.replay(p, candles, seconds) !== null;
       }
       /** Sygnały bota na świecach zamkniętych w czasie przerwy - te same zasady co na żywo i w backteście:
@@ -2691,13 +2616,13 @@ var init_engine = __esm({
         const seconds = INTERVALS[interval];
         const all = await this.market.candles(symbol, interval, 401, true);
         const t = now();
-        const window2 = Math.max(60, seconds * 0.25);
+        const entryWindow = Math.max(60, seconds * 0.25);
         const signalAt = prepare(key, all, params);
         const atr2 = atr(all);
         let opened = 0, closed = 0;
         for (let i = 60; i < all.length - 1; i++) {
           const candle = all[i], closeTime = candle.t + seconds;
-          if (closeTime <= from || closeTime > t - window2) continue;
+          if (closeTime <= from || closeTime > t - entryWindow) continue;
           const marker = `${key}|${symbol}|${interval}`;
           this.seen.set(marker, candle.t);
           if (params.qualify) {
@@ -2711,9 +2636,12 @@ var init_engine = __esm({
           if (params.exit_on_opposite) {
             for (const p of this.broker.openPositions()) {
               if (p.symbol === symbol && p.strategy === key && p.side !== action) {
-                this.broker.closeHistorical(p, next.o, next.t, "SIGNAL");
+                const stopped = p.entry_time < next.t && await this.replayPosition(p, from, next.t);
+                if (!stopped) {
+                  this.broker.closeHistorical(p, next.o, next.t, "SIGNAL");
+                  notes.push("zamkni\u0119to przeciwn\u0105 pozycj\u0119");
+                }
                 closed++;
-                notes.push("zamkni\u0119to przeciwn\u0105 pozycj\u0119");
               }
             }
           }
@@ -2737,15 +2665,16 @@ var init_engine = __esm({
           const costs = this.broker.costs();
           const sign = action === "BUY" ? 1 : -1;
           const distance = atrValue * Number(params.sl_atr);
-          const tpPct = distance * Number(params.tp_rr) / next.o * 100;
-          if (tpPct < 4 * (2 * costs.fee_pct + 2 * costs.slippage_pct + 0.02)) {
-            this.signal(c, symbol, action, reason, `pomini\u0119to: zysk z TP ${tpPct.toFixed(2)}% za ma\u0142y wobec koszt\xF3w`);
+          const tooSmall = smallTarget(distance, Number(params.tp_rr), next.o, 2 * costs.fee_pct + 2 * costs.slippage_pct + 0.02);
+          if (tooSmall) {
+            this.signal(c, symbol, action, reason, [outcome, tooSmall].filter(Boolean).join("; "));
             continue;
           }
           try {
             const trade = this.broker.openHistorical(symbol, action, next.o, next.t, {
               sl: next.o - sign * distance,
-              tp: next.o + sign * distance * Number(params.tp_rr),
+              tp: Number(params.tp_rr) ? next.o + sign * distance * Number(params.tp_rr) : null,
+              trail: atrValue * Number(params.trailing_atr) || null,
               strategy: key,
               candle_time: candle.t,
               risk_scale: scale,
@@ -2783,8 +2712,8 @@ async function respond(handler) {
   } catch (error) {
     if (error instanceof Rejected) return json(409, { error: error.message, code: error.code });
     if (error instanceof MarketError || error instanceof AIError) return json(502, { error: error.message });
-    if (error instanceof ValueError || error instanceof TypeError) return json(400, { error: error.message });
     if (error.github) return json(502, { error: "GitHub: " + error.message });
+    if (error instanceof ValueError || error instanceof TypeError) return json(400, { error: error.message });
     console.error(error);
     return json(500, { error: "b\u0142\u0105d wewn\u0119trzny: " + error.message });
   }
@@ -2846,7 +2775,7 @@ var init_api = __esm({
       get;
       post;
       state() {
-        const value = this.broker.valuation(), account = this.broker.account(), stats = this.broker.statistics();
+        const value = this.broker.valuation(), account = this.broker.account(), stats2 = this.broker.statistics();
         const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
         const dayKnown = account.day === today && value.fresh;
         const watch = this.engine.watchlist();
@@ -2865,7 +2794,7 @@ var init_api = __esm({
             daily_pnl: dayKnown ? value.equity - account.day_start : null,
             total_pct: (value.equity / account.initial - 1) * 100
           },
-          stats,
+          stats: stats2,
           positions: value.positions,
           block_reason: this.broker.blockReason(),
           emergency: this.broker.emergency(),
@@ -3024,78 +2953,58 @@ var init_api = __esm({
 // src/local/course.ts
 var course_exports = {};
 __export(course_exports, {
+  CHECKS: () => CHECKS,
   Course: () => Course,
-  EXTRA_KEYS: () => EXTRA_KEYS,
-  MARKET_POOL: () => MARKET_POOL,
-  SAFER_RISK: () => SAFER_RISK,
-  STRATEGY_VARIANTS: () => STRATEGY_VARIANTS
+  PASS: () => PASS,
+  examine: () => examine
 });
-var TRAIN_SHARE, SAFER_RISK, marketPass, EXTRA_KEYS, SCOUT_MAX, MARKET_POOL, MAX_MARKETS, LOWER, WIDER, passes, STRATEGY_VARIANTS, pause, Course;
+function examine(key, params, data, costs, trailAlways = true) {
+  const settings = { risk_per_trade_pct: 0.2, max_exposure_pct: 300, max_daily_loss_pct: 20, trail_always: trailAlways };
+  const collect = (k) => data.flatMap((candles, market) => run(candles, key, params, settings, 1e4, costs.fee_pct * k, costs.slippage_pct * k, 0.02 * k).trades.map((t) => ({ t: t.entry_time, r: t.r, market })));
+  const all = collect(1), dear = stats(collect(2));
+  const from = Math.min(...data.map((c) => c[0].t)), to = Math.max(...data.map((c) => c[c.length - 1].t));
+  const cut = from + (to - from) * OLDER;
+  const old = stats(all.filter((x) => x.t < cut)), recent = stats(all.filter((x) => x.t >= cut)), total = stats(all);
+  const periods = Array.from({ length: PERIODS }, (_, i) => stats(all.filter((x) => Math.min(PERIODS - 1, Math.floor((x.t - from) / (to - from) * PERIODS)) === i)));
+  const good = periods.filter((p) => p.avg > 0).length;
+  const perMarket = data.map((_, i) => stats(all.filter((x) => x.market === i))).filter((s) => s.n > 0);
+  const winners = perMarket.filter((s) => s.avg > 0).length;
+  const halves = [0, 1].map((h) => stats(all.filter((x) => x.market % 2 === h)));
+  const enough = total.n >= MIN_TRADES2;
+  const checks = [
+    { ok: enough && old.avg > 0, note: show(old) },
+    { ok: enough && recent.avg > 0, note: show(recent) },
+    { ok: enough && dear.avg > 0, note: show(dear) },
+    { ok: enough && good >= 4, note: `${good} z ${PERIODS} okres\xF3w na plusie` },
+    { ok: enough && winners * 2 >= perMarket.length && halves.every((h) => h.avg > 0), note: `${winners} z ${perMarket.length} rynk\xF3w na plusie` }
+  ];
+  return { checks, score: checks.filter((c) => c.ok).length, trades: total.n, avg_r: total.avg, pf: total.pf, win: total.win, from, to };
+}
+var CHECKS, PASS, HISTORY, MIN_CANDLES, MIN_TRADES2, PERIODS, OLDER, stats, show, pause, Course;
 var init_course = __esm({
   "src/local/course.ts"() {
     "use strict";
     init_backtest();
     init_db();
-    TRAIN_SHARE = 0.6;
-    SAFER_RISK = { risk_per_trade_pct: 0.35, max_daily_loss_pct: 1.5 };
-    marketPass = (r) => r.train.ret > 0 && r.train.trades >= 3 && (r.train.pf ?? 0) >= 1.2 && r.test.ret >= 0;
-    EXTRA_KEYS = ["supertrend", "donchian", "triple_ema", "ichimoku", "stochastic", "cci", "rsi2", "mfi", "bb_squeeze", "keltner", "roc_momentum", "heikin_ashi"];
-    SCOUT_MAX = 4;
-    MARKET_POOL = [
-      ...[
-        "BTC",
-        "ETH",
-        "SOL",
-        "BNB",
-        "XRP",
-        "ADA",
-        "DOGE",
-        "AVAX",
-        "LINK",
-        "DOT",
-        "LTC",
-        "TRX",
-        "NEAR",
-        "ATOM",
-        "UNI",
-        "ETC",
-        "XLM",
-        "BCH",
-        "APT",
-        "ARB",
-        "OP",
-        "SUI",
-        "INJ",
-        "AAVE",
-        "FIL",
-        "TON",
-        "PAXG"
-      ].map((c) => `binance:${c}USDT`),
-      ...["EURUSD", "GBPUSD", "USDJPY", "USDCAD", "USDCHF", "AUDUSD", "EURGBP", "EURJPY", "EURCHF", "EURAUD", "EURCAD", "AUDJPY"].map((c) => `kraken:${c}`)
-    ];
-    MAX_MARKETS = 10;
-    LOWER = { D1: "H4", H4: "H1", H1: "M15" };
-    WIDER = { max_open_positions: 10, max_exposure_pct: 150 };
-    passes = (r) => r.train.ret > 0 && r.test.ret > 0 && r.test.trades >= 6 && (r.test.pf ?? 0) >= 1.2;
-    STRATEGY_VARIANTS = {
-      ema_cross: [{ fast: 9, slow: 21 }, { fast: 12, slow: 26 }, { fast: 20, slow: 50 }],
-      rsi_reversal: [{ oversold: 30, overbought: 70 }, { oversold: 35, overbought: 65 }, { oversold: 40, overbought: 60 }],
-      macd_trend: [{ trend_ema: 100 }, { trend_ema: 50 }, { trend_ema: 200 }],
-      bollinger: [{ deviations: 2 }, { deviations: 2.5 }, { period: 30, deviations: 2 }],
-      trend: [{ breakout: 20, min_adx: 25 }, { breakout: 30, min_adx: 25 }, { breakout: 20, min_adx: 30 }],
-      supertrend: [{ period: 10, multiplier: 2 }, { period: 10, multiplier: 4 }, { period: 14, multiplier: 3 }],
-      donchian: [{ breakout: 20 }, { breakout: 40 }, { breakout: 80 }],
-      triple_ema: [{ fast: 5, mid: 13, slow: 34 }, { fast: 10, mid: 30, slow: 100 }],
-      ichimoku: [{ tenkan: 7, kijun: 22, senkou: 44 }, { tenkan: 12, kijun: 30, senkou: 60 }],
-      stochastic: [{ oversold: 15, overbought: 85 }, { oversold: 25, overbought: 75 }, { period: 21 }],
-      cci: [{ level: 150 }, { level: 80 }, { period: 14 }],
-      rsi2: [{ oversold: 5, overbought: 95 }, { oversold: 15, overbought: 85 }, { trend_ema: 100 }],
-      mfi: [{ oversold: 15, overbought: 85 }, { oversold: 25, overbought: 75 }],
-      bb_squeeze: [{ lookback: 60 }, { lookback: 200 }, { deviations: 1.8 }],
-      keltner: [{ multiplier: 1.5 }, { multiplier: 2.5 }, { period: 30 }],
-      roc_momentum: [{ period: 9 }, { period: 20 }, { trend_ema: 50 }],
-      heikin_ashi: [{ trend_ema: 100 }, { trend_ema: 200 }, { trend_ema: 21 }]
+    CHECKS = ["D\u0142uga historia", "Nowsze \u015Bwiece", "Podw\xF3jne koszty", "R\xF3\u017Cne okresy", "R\xF3\u017Cne rynki"];
+    PASS = 4;
+    HISTORY = 4999;
+    MIN_CANDLES = 300;
+    MIN_TRADES2 = 60;
+    PERIODS = 6;
+    OLDER = 0.6;
+    stats = (rows) => {
+      let gain = 0, loss = 0, wins = 0;
+      for (const { r } of rows) {
+        if (r > 0) {
+          gain += r;
+          wins++;
+        } else loss -= r;
+      }
+      const n3 = rows.length;
+      return { n: n3, avg: n3 ? (gain - loss) / n3 : 0, pf: loss ? gain / loss : gain ? 9.99 : null, win: n3 ? wins / n3 * 100 : null };
     };
+    show = (s) => `${s.avg >= 0 ? "+" : "\u2212"}${Math.abs(s.avg).toFixed(3)}R na transakcj\u0119 (${s.n})`;
     pause = () => new Promise((r) => setTimeout(r, 0));
     Course = class {
       constructor(engine) {
@@ -3104,198 +3013,61 @@ var init_course = __esm({
       engine;
       progress = { running: false, done: 0, total: 0, bot: null };
       last() {
-        return this.engine.db.get("course", null);
+        return this.engine.db.get("exam", null);
       }
-      /** Wynik ustawień na wszystkich rynkach bota: część ucząca i sprawdzian (nowsze świece). */
-      evaluate(key, params, data) {
-        const risk = this.engine.broker.riskSettings(), costs = this.engine.broker.costs();
-        const sum = (part) => {
-          let ret = 0, dd = 0, trades = 0, wins = 0, gross = 0, loss = 0;
-          for (const candles of data) {
-            const cut = Math.floor(candles.length * TRAIN_SHARE);
-            const slice = part === "train" ? candles.slice(0, cut) : candles.slice(cut - 210);
-            if (slice.length < 120) continue;
-            const r = run(slice, key, params, risk, 1e4, costs.fee_pct, costs.slippage_pct, 0.02);
-            const m = r.metrics;
-            const counted = part === "test" ? r.trades.filter((t) => t.entry_time >= candles[cut].t) : r.trades;
-            ret += counted.reduce((a, t) => a + t.pnl, 0) / 100;
-            dd = Math.max(dd, m.max_drawdown_pct);
-            trades += counted.length;
-            wins += counted.filter((t) => t.pnl > 0).length;
-            gross += counted.filter((t) => t.pnl > 0).reduce((a, t) => a + t.pnl, 0);
-            loss -= counted.filter((t) => t.pnl < 0).reduce((a, t) => a + t.pnl, 0);
-          }
-          const win = trades ? wins / trades * 100 : null;
-          const pf = loss > 0 ? gross / loss : gross > 0 ? 9.99 : null;
-          const score = trades < 3 ? -999 : ret / Math.max(dd, 1) + (win === null ? 0 : (win - 50) / 50) * 0.5;
-          return { ret, dd, trades, win, pf, score };
-        };
-        return { train: sum("train"), test: sum("test") };
-      }
-      candidates(c) {
-        const base = c.params;
-        const out = [];
-        const add = (p) => out.push({ ...base, ...p });
-        for (const sl of [1.5, 2, 3]) for (const tp of [1.5, 2, 3]) add({ sl_atr: sl, tp_rr: tp });
-        for (const votes of [1, 2, 3]) for (const adx2 of [0, 20, 25]) add({ min_votes: votes, adx_filter: adx2 });
-        for (const v of STRATEGY_VARIANTS[c.key] ?? []) add(v);
-        add({ trend_filter: !base.trend_filter });
-        return out;
-      }
-      async load(symbol, interval) {
-        try {
-          const d = await this.engine.market.closedCandles(symbol, interval, 999);
-          return d.length >= 300 ? d : null;
-        } catch {
-          return null;
-        }
-      }
-      /** Dobór rynków: każdy rynek z puli sprawdzany osobno; zostają te, które zarabiały w części uczącej
-       *  i nie traciły na sprawdzianie (najwyżej 10). Potem cały zestaw musi przejść sprawdzian razem. */
-      async pickMarkets(key, params, interval, current) {
-        const scored = [];
-        for (const symbol of [.../* @__PURE__ */ new Set([...current, ...MARKET_POOL])]) {
-          const data = await this.load(symbol, interval);
-          if (!data) continue;
-          await pause();
-          let r2;
-          try {
-            r2 = this.evaluate(key, params, [data]);
-          } catch {
-            return null;
-          }
-          if (marketPass(r2)) scored.push({ symbol, data, score: r2.train.score });
-        }
-        const chosen = scored.sort((a, z) => z.score - a.score).slice(0, MAX_MARKETS);
-        if (chosen.length < 2) return null;
-        const r = this.evaluate(key, params, chosen.map((x) => x.data));
-        return passes(r) ? { symbols: chosen.map((x) => x.symbol), interval, ...r } : null;
-      }
-      /** Najlepszy zestaw rynków na obecnym i niższym interwale (więcej transakcji, jeśli dalej zdają). */
-      async bestPlacement(key, params, interval, current) {
-        const options = [];
-        for (const iv of [interval, LOWER[interval]].filter(Boolean)) {
-          this.progress.bot = `${this.progress.bot?.split(" \xB7 ")[0]} \xB7 rynki ${iv}`;
-          const pick = await this.pickMarkets(key, params, iv, iv === interval ? current : []);
-          if (pick) options.push(pick);
-        }
-        const value = (p) => p.test.score + Math.log10(1 + p.test.trades) * 0.3;
-        return options.sort((a, z) => value(z) - value(a))[0] ?? null;
-      }
-      /** Rozpoznanie: nowe (wyłączone) strategie z doborem rynków i interwału, na tych samych zasadach co kurs.
-       *  Przy kursie uruchomionym ręcznie najlepsze z tych, które przeszły sprawdzian, zostają włączone. */
-      async scout(enable, result) {
-        const found = [];
-        for (const c of this.engine.strategies().filter((x) => !x.enabled && EXTRA_KEYS.includes(x.key))) {
-          this.progress.bot = `rozpoznanie: ${c.name}`;
-          const pick = await this.bestPlacement(c.key, c.params, "H4", c.symbols);
-          const empty = { ret: 0, dd: 0, trades: 0, win: null, pf: null, score: -999 };
-          found.push({
-            key: c.key,
-            name: c.name,
-            test: pick?.test ?? empty,
-            train: pick?.train ?? empty,
-            passed: Boolean(pick),
-            enabled: false,
-            score: pick?.test.score ?? -999,
-            pick,
-            markets: pick?.symbols.length ?? 0,
-            interval: pick?.interval ?? null
-          });
-        }
-        if (enable) {
-          for (const b of found.filter((x) => x.pick).sort((a, z) => z.score - a.score).slice(0, SCOUT_MAX)) {
-            try {
-              await this.engine.updateStrategy(b.key, { symbols: b.pick.symbols, interval: b.pick.interval, enabled: true });
-              b.enabled = true;
-            } catch {
-            }
-          }
-        }
-        result.scout = found.sort((a, z) => z.score - a.score).map(({ score: _s, pick: _p, ...b }) => b);
-      }
-      async run(manual = false) {
-        if (this.progress.running) throw new Error("Kurs ju\u017C trwa.");
-        const bots = this.engine.strategies().filter((c) => c.enabled && c.key !== "ai_combined");
+      /** Egzamin wszystkich botów (oprócz AI Combined, którego nie da się uczciwie sprawdzić wstecz). Zapisuje tylko wynik. */
+      async run() {
+        if (this.progress.running) throw new Error("Egzamin ju\u017C trwa.");
+        const bots = this.engine.strategies().filter((c) => c.key !== "ai_combined");
         this.progress = { running: true, done: 0, total: bots.length, bot: null };
-        const result = { time: now(), bots: [], risk: {}, note: "" };
         try {
+          const exam = { time: now(), from: Infinity, to: 0, bots: [], note: "" };
+          const costs = this.engine.broker.costs();
+          const always = this.engine.broker.riskSettings().trail_always;
+          const cache = /* @__PURE__ */ new Map();
           for (const c of bots) {
             this.progress.bot = c.name;
             const data = [];
             for (const symbol of c.symbols) {
-              try {
-                data.push(await this.engine.market.closedCandles(symbol, c.interval, 999));
-              } catch {
-              }
-            }
-            if (!data.some((d) => d.length >= 300)) {
-              this.progress.done++;
-              continue;
-            }
-            const current = this.evaluate(c.key, c.params, data);
-            let best = { params: c.params, ...current };
-            for (const stage of [0, 1]) {
-              const list = this.candidates({ ...c, params: best.params }).slice(stage === 0 ? 0 : 9, stage === 0 ? 9 : void 0);
-              for (const params of list) {
-                await pause();
-                let r;
+              const id = `${symbol}|${c.interval}`;
+              if (!cache.has(id)) {
                 try {
-                  r = this.evaluate(c.key, params, data);
+                  cache.set(id, await this.engine.market.closedCandles(symbol, c.interval, HISTORY));
                 } catch {
-                  continue;
+                  cache.set(id, null);
                 }
-                if (r.train.ret > 0 && r.test.ret > 0 && r.test.score > best.test.score + 0.05) best = { params, ...r };
               }
+              const candles = cache.get(id);
+              if (candles && candles.length >= MIN_CANDLES) data.push(candles);
             }
-            const changed = {};
-            for (const [k, v] of Object.entries(best.params)) if (c.params[k] !== v) changed[k] = [c.params[k], v];
-            const value = (r) => r.score + Math.log10(1 + r.trades) * 0.3;
-            const placement = await this.bestPlacement(c.key, best.params, c.interval, c.symbols);
-            let after = best.test;
-            const update = {};
-            if (placement && (!passes(best) || value(placement.test) > value(best.test) + 0.05)) {
-              if (placement.symbols.join() !== c.symbols.join()) {
-                changed.markets = [c.symbols.length, placement.symbols.length];
-                update.symbols = placement.symbols;
-              }
-              if (placement.interval !== c.interval) {
-                changed.interval = [c.interval, placement.interval];
-                update.interval = placement.interval;
-              }
-              after = placement.test;
+            await pause();
+            if (data.length) {
+              const r = examine(c.key, c.params, data, costs, always);
+              exam.from = Math.min(exam.from, r.from);
+              exam.to = Math.max(exam.to, r.to);
+              exam.bots.push({
+                key: c.key,
+                name: c.name,
+                enabled: c.enabled,
+                interval: c.interval,
+                markets: data.length,
+                trades: r.trades,
+                avg_r: r.avg_r,
+                pf: r.pf,
+                win: r.win,
+                checks: r.checks,
+                score: r.score
+              });
             }
-            if (Object.keys(changed).length) await this.engine.updateStrategy(c.key, { params: best.params, ...update });
-            result.bots.push({ key: c.key, name: c.name, before: current.test, after, changed });
             this.progress.done++;
           }
-          await this.scout(manual, result);
-          const first = this.last() === null;
-          const settings = this.engine.broker.riskSettings();
-          const risk = { ...this.engine.db.get("risk", {}) };
-          for (const [k, v] of Object.entries(SAFER_RISK)) {
-            if (first && settings[k] > v) {
-              result.risk[k] = [settings[k], v];
-              risk[k] = v;
-            }
-          }
-          if (!this.engine.db.get("course_wider", false)) {
-            for (const [k, v] of Object.entries(WIDER)) if (settings[k] < v) {
-              result.risk[k] = [settings[k], v];
-              risk[k] = v;
-            }
-            this.engine.db.set("course_wider", true);
-          }
-          if (Object.keys(result.risk).length) this.engine.db.set("risk", { ...settings, ...risk });
-          const improved = result.bots.filter((b) => Object.keys(b.changed).length).length;
-          result.note = improved === result.bots.length ? `Kurs uko\u0144czony: wszystkie boty (${improved}) dosta\u0142y lepsze ustawienia.` : `Kurs uko\u0144czony: ${improved} z ${result.bots.length} bot\xF3w dosta\u0142o lepsze ustawienia, pozosta\u0142e zostaj\u0105 przy swoich (by\u0142y lepsze).`;
-          const started = (result.scout ?? []).filter((b) => b.enabled);
-          const passed = (result.scout ?? []).filter((b) => b.passed && !b.enabled);
-          if (started.length) result.note += ` W\u0142\u0105czone nowe boty: ${started.map((b) => b.name).join(", ")}.`;
-          else if (passed.length) result.note += ` Sprawdzian przesz\u0142y nowe strategie: ${passed.map((b) => b.name).join(", ")} (w\u0142\u0105czysz je w Botach albo kursem uruchomionym r\u0119cznie).`;
-          this.engine.db.set("course", result);
-          this.engine.db.event("INFO", "course", result.note);
-          return result;
+          if (!exam.bots.length) throw new Error("brak danych historycznych - sprawd\u017A internet i spr\xF3buj ponownie");
+          exam.bots.sort((a, b) => b.score - a.score || b.avg_r - a.avg_r);
+          const passed = exam.bots.filter((b) => b.score >= PASS), weak = exam.bots.filter((b) => b.enabled && b.score < PASS);
+          exam.note = `Egzamin zda\u0142o ${passed.length} z ${exam.bots.length} bot\xF3w${passed.length ? ": " + passed.map((b) => b.name).join(", ") : ""}.` + (weak.length ? ` W\u0142\u0105czone mimo s\u0142abszego wyniku: ${weak.map((b) => `${b.name} (${b.score}/5)`).join(", ")}.` : "");
+          this.engine.db.set("exam", exam);
+          this.engine.db.event(weak.length ? "WARNING" : "INFO", "course", exam.note);
+          return exam;
         } finally {
           this.progress = { ...this.progress, running: false, bot: null };
         }
@@ -3310,6 +3082,7 @@ import { join } from "node:path";
 var dir = process.argv[2] ?? ".";
 var STATE = join(dir, "state.json");
 var CONTROL = join(dir, "control.json");
+var EXAM_EVERY = 7 * 24 * 3600;
 var store = /* @__PURE__ */ new Map();
 var g = globalThis;
 g.localStorage = {
@@ -3343,6 +3116,7 @@ async function main() {
   const api = new Api2(db, market, broker, ai, engine);
   const course = new Course2(engine);
   const t0 = now2();
+  let examAsked = false;
   const done = new Set(db.get("cloud_done", []));
   const commands = existsSync(CONTROL) ? JSON.parse(readFileSync(CONTROL, "utf8")) : [];
   for (const c of commands.filter((x) => !done.has(x.id)).sort((a, b) => a.time - b.time)) {
@@ -3350,7 +3124,8 @@ async function main() {
     try {
       if (c.path === "/cloud/pause") db.set("cloud_paused", true);
       else if (c.path === "/cloud/resume") db.set("cloud_paused", false);
-      else if (c.path === "/api/course") await course.run(true);
+      else if (c.path === "/api/course") examAsked = true;
+      else if (c.path === "/api/course/apply") engine.applyPreset(true);
       else if (api.post[c.path]) await api.post[c.path](c.body);
       else throw new Error("nieznane polecenie");
       db.event("INFO", "cloud", `Polecenie z telefonu wykonane: ${c.path}`);
@@ -3375,12 +3150,13 @@ async function main() {
       console.error(error);
     }
     db.set("cloud_memo", engine.memo());
-    const last = course.last();
-    if (!last || t0 - last.time > 24 * 3600) {
+    const last = course.last(), tried = db.get("exam_tried", 0);
+    if (examAsked || (!last || t0 - last.time > EXAM_EVERY) && t0 - tried > 6 * 3600) {
+      db.set("exam_tried", t0);
       try {
-        await course.run(false);
+        await course.run();
       } catch (error) {
-        db.event("ERROR", "course", `Kurs przerwany: ${error.message}`);
+        db.event("ERROR", "course", `Egzamin przerwany: ${error.message}`);
       }
     }
   }
