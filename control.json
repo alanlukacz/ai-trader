@@ -219,5 +219,14 @@
    "key": "supertrend",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbjnt-hml9ma",
+  "time": 1798830643.529,
+  "path": "/api/strategy",
+  "body": {
+   "key": "bollinger",
+   "enabled": true
+  }
  }
 ]
