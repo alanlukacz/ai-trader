@@ -282,5 +282,14 @@
    "key": "macd_trend",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbvp8-kj3h8t",
+  "time": 1798830659.132,
+  "path": "/api/strategy",
+  "body": {
+   "key": "mfi",
+   "enabled": true
+  }
  }
 ]
