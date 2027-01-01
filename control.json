@@ -300,5 +300,14 @@
    "key": "bb_squeeze",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbzpt-0a2w95",
+  "time": 1798830664.337,
+  "path": "/api/strategy",
+  "body": {
+   "key": "rsi_reversal",
+   "enabled": true
+  }
  }
 ]
