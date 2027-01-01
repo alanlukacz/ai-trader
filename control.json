@@ -318,5 +318,11 @@
    "key": "ai_combined",
    "enabled": true
   }
+ },
+ {
+  "id": "myddc827-cyxe0m",
+  "time": 1798830675.151,
+  "path": "/api/course",
+  "body": {}
  }
 ]
