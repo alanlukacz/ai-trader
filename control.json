@@ -228,5 +228,14 @@
    "key": "bollinger",
    "enabled": true
   }
+ },
+ {
+  "id": "myddblre-z5l1m1",
+  "time": 1798830646.251,
+  "path": "/api/strategy",
+  "body": {
+   "key": "triple_ema",
+   "enabled": true
+  }
  }
 ]
