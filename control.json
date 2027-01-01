@@ -309,5 +309,14 @@
    "key": "rsi_reversal",
    "enabled": true
   }
+ },
+ {
+  "id": "myddc2hk-2yf2bn",
+  "time": 1798830667.928,
+  "path": "/api/strategy",
+  "body": {
+   "key": "ai_combined",
+   "enabled": true
+  }
  }
 ]
