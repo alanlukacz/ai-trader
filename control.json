@@ -210,5 +210,14 @@
    "key": "trend",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbi5d-aivw2k",
+  "time": 1798830641.569,
+  "path": "/api/strategy",
+  "body": {
+   "key": "supertrend",
+   "enabled": true
+  }
  }
 ]
