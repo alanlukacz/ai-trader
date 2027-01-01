@@ -237,5 +237,14 @@
    "key": "triple_ema",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbnw5-e3p665",
+  "time": 1798830649.013,
+  "path": "/api/strategy",
+  "body": {
+   "key": "stochastic",
+   "enabled": true
+  }
  }
 ]
