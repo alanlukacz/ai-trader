@@ -264,5 +264,14 @@
    "key": "heikin_ashi",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbsee-5m8sev",
+  "time": 1798830654.854,
+  "path": "/api/strategy",
+  "body": {
+   "key": "cci",
+   "enabled": true
+  }
  }
 ]
