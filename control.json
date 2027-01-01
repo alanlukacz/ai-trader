@@ -273,5 +273,14 @@
    "key": "cci",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbtz5-jpo7ct",
+  "time": 1798830656.897,
+  "path": "/api/strategy",
+  "body": {
+   "key": "macd_trend",
+   "enabled": true
+  }
  }
 ]
