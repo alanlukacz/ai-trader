@@ -192,5 +192,14 @@
   "time": 1798810398.002,
   "path": "/api/course",
   "body": {}
+ },
+ {
+  "id": "myddbelu-refwa1",
+  "time": 1798830636.978,
+  "path": "/api/strategy",
+  "body": {
+   "key": "ema_cross",
+   "enabled": true
+  }
  }
 ]
