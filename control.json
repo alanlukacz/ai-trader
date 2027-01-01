@@ -201,5 +201,14 @@
    "key": "ema_cross",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbge0-50xu79",
+  "time": 1798830639.288,
+  "path": "/api/strategy",
+  "body": {
+   "key": "trend",
+   "enabled": true
+  }
  }
 ]
