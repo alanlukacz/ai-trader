@@ -246,5 +246,14 @@
    "key": "stochastic",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbpgr-qhbsci",
+  "time": 1798830651.051,
+  "path": "/api/strategy",
+  "body": {
+   "key": "roc_momentum",
+   "enabled": true
+  }
  }
 ]
