@@ -291,5 +291,14 @@
    "key": "mfi",
    "enabled": true
   }
+ },
+ {
+  "id": "myddbxzl-01ygnb",
+  "time": 1798830662.097,
+  "path": "/api/strategy",
+  "body": {
+   "key": "bb_squeeze",
+   "enabled": true
+  }
  }
 ]
